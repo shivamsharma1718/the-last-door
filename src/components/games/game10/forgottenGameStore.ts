@@ -53,6 +53,16 @@ export interface ForgottenGameStoreState extends Game10State {
   interactionStatus: Game10InteractionStatus
   proximity: Game10ProximityState
   inspectingObject: Game10InteractableObject | null
+  examinedArtifactIds: readonly string[]
+  justDiscoveredArtifactId: string | null
+}
+
+function buildArtifactPromptText(
+  obj: Game10InteractableObject,
+  examinedArtifactIds: readonly string[]
+): string {
+  const action = examinedArtifactIds.includes(obj.id) ? 'Revisit' : 'Examine'
+  return `[E] ${action} — ${obj.name}`
 }
 
 // ---------------------------------------------------------------------------
@@ -85,6 +95,8 @@ class ForgottenGameStore {
         activeObject: null,
       },
       inspectingObject: null,
+      examinedArtifactIds: [],
+      justDiscoveredArtifactId: null,
     }
   }
 
@@ -132,6 +144,8 @@ class ForgottenGameStore {
         activeObject: null,
       },
       inspectingObject: null,
+      examinedArtifactIds: [],
+      justDiscoveredArtifactId: null,
     }
     this.emitChange()
   }
@@ -149,15 +163,17 @@ class ForgottenGameStore {
     if (this.state.interactionStatus === 'exploring') {
       const { nearest, distance } = findNearestInteractable(pos)
       if (nearest) {
+        const nextPromptText = buildArtifactPromptText(nearest, this.state.examinedArtifactIds)
         if (
           this.state.proximity.targetId !== nearest.id ||
+          this.state.proximity.promptText !== nextPromptText ||
           Math.abs(this.state.proximity.distance - distance) > 0.001
         ) {
           nextProximity = {
             targetId: nearest.id,
             targetName: nearest.name,
             distance,
-            promptText: `[E] Investigate — ${nearest.name}`,
+            promptText: nextPromptText,
             activeObject: nearest,
           }
           proximityChanged = true
@@ -316,16 +332,32 @@ class ForgottenGameStore {
     }
   }
 
-  // --- Investigation & Interactions (Step 2.3) ---
+  // --- Investigation & Artifact Examination (Steps 2.3 & 2.4) ---
+  public isArtifactExamined(artifactId: string): boolean {
+    return this.state.examinedArtifactIds.includes(artifactId)
+  }
+
+  public getExaminedArtifactCount(): number {
+    return this.state.examinedArtifactIds.length
+  }
+
   public interact(): boolean {
     if (this.state.interactionStatus !== 'exploring' || !this.state.proximity.activeObject) {
       return false
     }
 
+    const targetObj = this.state.proximity.activeObject
+    const isNew = !this.state.examinedArtifactIds.includes(targetObj.id)
+    const nextExamined = isNew
+      ? [...this.state.examinedArtifactIds, targetObj.id]
+      : this.state.examinedArtifactIds
+
     this.state = {
       ...this.state,
       interactionStatus: 'inspecting',
-      inspectingObject: this.state.proximity.activeObject,
+      inspectingObject: targetObj,
+      examinedArtifactIds: nextExamined,
+      justDiscoveredArtifactId: isNew ? targetObj.id : null,
     }
     this.emitChange()
     return true
@@ -342,7 +374,7 @@ class ForgottenGameStore {
           targetId: nearest.id,
           targetName: nearest.name,
           distance,
-          promptText: `[E] Investigate — ${nearest.name}`,
+          promptText: buildArtifactPromptText(nearest, this.state.examinedArtifactIds),
           activeObject: nearest,
         }
       : {
@@ -357,6 +389,7 @@ class ForgottenGameStore {
       ...this.state,
       interactionStatus: 'exploring',
       inspectingObject: null,
+      justDiscoveredArtifactId: null,
       proximity: nextProximity,
     }
     this.emitChange()
@@ -388,6 +421,8 @@ class ForgottenGameStore {
         activeObject: null,
       },
       inspectingObject: null,
+      examinedArtifactIds: [],
+      justDiscoveredArtifactId: null,
     }
     this.emitChange()
   }

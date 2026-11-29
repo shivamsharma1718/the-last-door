@@ -167,7 +167,7 @@ storeState = forgottenGameStore.getSnapshot()
 
 assert(storeState.proximity.targetId === 'obj_w01_observation_log', 'Store proximity targetId must match W01 terminal')
 assert(storeState.proximity.targetName === 'Observation Log Terminal', 'Store targetName must match terminal name')
-assert(storeState.proximity.promptText === '[E] Investigate — Observation Log Terminal', 'Prompt text must match')
+assert(storeState.proximity.promptText === '[E] Examine — Observation Log Terminal', 'Prompt text must match')
 assert(storeState.proximity.activeObject?.id === 'obj_w01_observation_log', 'activeObject must be populated')
 assert(Math.abs(storeState.proximity.distance - 1.0) < 0.001, 'Proximity distance must be 1.0m')
 
@@ -198,7 +198,7 @@ assert(interactSuccess === true, 'interact() must return true when object in ran
 storeState = forgottenGameStore.getSnapshot()
 assert(storeState.interactionStatus === 'inspecting', 'interactionStatus must change to inspecting')
 assert(storeState.inspectingObject?.id === 'obj_w01_observation_log', 'inspectingObject must match target')
-assert(storeState.inspectingObject?.title === 'OBSERVATION LOG TERMINAL // SECTOR 01', 'Modal title matches')
+assert(storeState.inspectingObject?.title === 'OBSERVATION LOG // PROTOCOL 01', 'Modal title matches')
 
 // 3. Attempt duplicate interact while already inspecting (must fail safely)
 const duplicateInteract = forgottenGameStore.interact()

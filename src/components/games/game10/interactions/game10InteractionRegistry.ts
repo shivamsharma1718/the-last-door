@@ -1,15 +1,15 @@
 /**
- * Game 10: THE FORGOTTEN GAME - Investigation Objects Registry
+ * Game 10: THE FORGOTTEN GAME - Investigation Objects & Artifact Registry
  * Theme: Memory Manipulation, Psychological Horror, Distorted History.
  *
- * Defines the canonical interactable objects distributed across the memory facility wings.
+ * Defines the canonical interactable artifacts distributed across the memory facility wings.
  * Provides distance computation and nearest-interactable spatial query.
  */
 
 import type { Game10InteractableObject } from '../game10Types'
 
 // ---------------------------------------------------------------------------
-// Canonical Investigation Objects for Step 2.3
+// Canonical Investigation Artifacts (Step 2.4)
 // ---------------------------------------------------------------------------
 
 export const GAME10_INTERACTION_OBJECTS: readonly Game10InteractableObject[] = [
@@ -20,10 +20,21 @@ export const GAME10_INTERACTION_OBJECTS: readonly Game10InteractableObject[] = [
     worldPosition: [-16.0, 1.0, 10.0],
     interactionRadius: 2.2,
     isInteractable: true,
-    title: 'OBSERVATION LOG TERMINAL // SECTOR 01',
+    title: 'OBSERVATION LOG // PROTOCOL 01',
     description:
-      'A heavy CRT telemetry terminal anchored into the brutalist masonry. The monitor flickers with telemetry traces from the Red Light chamber. A corrupted log entry reads: "SUBJECT CONVERGENCE ACHIEVED UNDER PROTOCOL 01. ALL PREVIOUS RECORDINGS MARKED FOR ERASURE."',
-    hint: 'Investigate telemetry records for Sector 01',
+      'An institutional CRT telemetry terminal anchored into the observation masonry, displaying corrupted Red Light chamber logs.',
+    hint: 'Cross-reference the official protocol record with your own recollection.',
+    artifactContent: {
+      artifactType: 'terminal_log',
+      recordId: 'REC-01-RLBS-884',
+      observationTime: 'CYCLE 01 // 03:41:09 UTC',
+      officialEvent:
+        'SUBJECT FAILED CONTAINMENT RULE IN RED LIGHT CHAMBER. COMPLIANCE HALT RECORDED; SUBJECT TERMINATED ON SITE.',
+      anomalousNote:
+        'TELEMETRY AUDIT: BIOMETRIC HEARTBEAT SIGNAL REMAINED CONTINUOUS BEYOND MARKED TERMINATION TIMESTAMP. CHECKSUM MANUALLY OVERWRITTEN 14 MINUTES LATER.',
+      discrepancyHint:
+        'The official log claims you failed the first rule, yet your vital trace never stopped.',
+    },
   },
   {
     id: 'obj_w02_admissions_ledger',
@@ -32,10 +43,25 @@ export const GAME10_INTERACTION_OBJECTS: readonly Game10InteractableObject[] = [
     worldPosition: [14.0, 1.0, -0.8],
     interactionRadius: 2.2,
     isInteractable: true,
-    title: 'CLINICAL ADMISSIONS REGISTRY // SECTOR 02',
+    title: 'ADMISSIONS REGISTRY // PATIENT 02',
     description:
-      'A bound cold-rolled steel ledger rested on the clinical reception counter. The identity registry index has been systematically redacted. One entry remains legible: "PATIENT DESIGNATION 02: ADMITTED WITHOUT IDENTITY. CANONICAL RECOLLECTION FORCIBLY OVERWRITTEN."',
-    hint: 'Inspect redacted intake records for Sector 02',
+      'A cold-rolled steel hospital intake ledger from the Room of Names, with several identity lines forcefully redacted.',
+    hint: 'Examine the margin corrections beneath the official intake stamp.',
+    artifactContent: {
+      artifactType: 'admissions_registry',
+      registryNumber: 'WARD-02 // INTAKE #0094-B',
+      admissionDetails: 'ROOM OF NAMES // EMERGENCY PSYCHIATRIC ISOLATION',
+      nameField: 'SUBJECT DESIGNATION: [REDACTED]',
+      redactedFields: [
+        { label: 'PRIOR IDENTITY', value: '████████████', redacted: true },
+        { label: 'ADMITTING PHYSICIAN', value: 'ARCHIVIST 04 (COUNTERSIGNED)' },
+        { label: 'OFFICIAL STATUS', value: 'AMNESIC PATIENT — NO PRIOR CLEARANCE' },
+      ],
+      handwrittenCorrection:
+        'Faint graphite scrawl in the margin: "He was not admitted as a patient. They struck his name from the register after he refused the ward."',
+      discrepancyHint:
+        'The ledger classifies you as an unnamed patient, contradicting the margin note.',
+    },
   },
   {
     id: 'obj_w03_optical_relay',
@@ -44,10 +70,21 @@ export const GAME10_INTERACTION_OBJECTS: readonly Game10InteractableObject[] = [
     worldPosition: [-16.0, 1.0, 0.0],
     interactionRadius: 2.2,
     isInteractable: true,
-    title: 'OPTICAL TRUNK RELAY CONSOLE // SECTOR 03',
+    title: 'COMMAND RELAY // VERDICT 09',
     description:
-      'An industrial optic bus junction box with severed fiber filaments humming faintly. A diagnostic tape feed prints continuously: "CORE COMMAND VERDICT OVERRIDE IN EFFECT. ARCHIVE PURGE COMPLETED AT CONTROL ROOM CONVERGENCE."',
-    hint: 'Verify optical command signals for Sector 03',
+      'An industrial bunker optical trunk console containing a decoupled transmission buffer from the Control Room.',
+    hint: 'Compare the archived verdict with the physical relay buffer state.',
+    artifactContent: {
+      artifactType: 'optical_relay',
+      relayId: 'OPT-TRUNK-09-DELTA',
+      sourceSector: 'GAME 09 // CONTROL ROOM // OVERSEER BUS',
+      transmissionTimestamp: 'INDEX 09 // 23:58:44 UTC',
+      commandText:
+        'ARCHIVE CONVERGENCE LOG: SUBJECT SURRENDERED MASTER CORE AUTHORITY TO OVERSEER. FACILITY LOCKDOWN AFFIRMED.',
+      statusLabel: 'DECOUPLED // BUFFER INTEGRITY UNVERIFIED',
+      contradictionNote:
+        'PHYSICAL FIBER SNAPSHOT SHOWS MANUAL OVERRIDE PULSE SENT PRIOR TO ARCHIVE LOCK. SOMEONE REWROTE THE VERDICT AFTER TRANSMISSION.',
+    },
   },
 ] as const
 

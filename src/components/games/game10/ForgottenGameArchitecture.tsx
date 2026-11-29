@@ -9,8 +9,14 @@
  */
 
 import React from 'react'
+import { useForgottenGameStore } from './forgottenGameStore'
 
 export const ForgottenGameArchitecture: React.FC = () => {
+  const { examinedArtifactIds } = useForgottenGameStore()
+  const isW01Examined = examinedArtifactIds.includes('obj_w01_observation_log')
+  const isW02Examined = examinedArtifactIds.includes('obj_w02_admissions_ledger')
+  const isW03Examined = examinedArtifactIds.includes('obj_w03_optical_relay')
+
   return (
     <group name="forgotten-game-architecture">
       {/* ===================================================================
@@ -385,20 +391,20 @@ export const ForgottenGameArchitecture: React.FC = () => {
             <boxGeometry args={[0.65, 0.45, 0.55]} />
             <meshStandardMaterial color="#263140" roughness={0.7} metalness={0.35} />
           </mesh>
-          {/* Green CRT Phosphor Screen (Facing East toward chamber center) */}
+          {/* CRT Phosphor Screen (Shifts from green to steady cyan after examination) */}
           <mesh position={[0.33, 1.15, 0]}>
             <boxGeometry args={[0.02, 0.32, 0.42]} />
             <meshStandardMaterial
-              color="#059669"
-              emissive="#10b981"
-              emissiveIntensity={0.65}
+              color={isW01Examined ? '#0891b2' : '#059669'}
+              emissive={isW01Examined ? '#06b6d4' : '#10b981'}
+              emissiveIntensity={isW01Examined ? 0.55 : 0.65}
               roughness={0.2}
             />
           </mesh>
           {/* Status Indicator LED */}
           <mesh position={[0.33, 1.34, -0.15]}>
             <boxGeometry args={[0.02, 0.04, 0.04]} />
-            <meshBasicMaterial color="#22c55e" />
+            <meshBasicMaterial color={isW01Examined ? '#38bdf8' : '#22c55e'} />
           </mesh>
           {/* Cable Conduit Bundle */}
           <mesh position={[-0.25, 0.45, 0]}>
@@ -484,13 +490,13 @@ export const ForgottenGameArchitecture: React.FC = () => {
             <boxGeometry args={[0.55, 0.36, 0.38]} />
             <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.4} />
           </mesh>
-          {/* Pale Cyan Clinical CRT Screen (Facing North toward chamber center) */}
+          {/* Clinical CRT Screen (Shifts to warm amber illumination after examination) */}
           <mesh position={[0, 1.2, 0.2]} rotation={[-0.1, 0, 0]}>
             <boxGeometry args={[0.44, 0.26, 0.02]} />
             <meshStandardMaterial
-              color="#0284c7"
-              emissive="#38bdf8"
-              emissiveIntensity={0.6}
+              color={isW02Examined ? '#d97706' : '#0284c7'}
+              emissive={isW02Examined ? '#f59e0b' : '#38bdf8'}
+              emissiveIntensity={isW02Examined ? 0.5 : 0.6}
               roughness={0.25}
             />
           </mesh>
@@ -502,7 +508,7 @@ export const ForgottenGameArchitecture: React.FC = () => {
           {/* Medical Index Label Strip */}
           <mesh position={[0, 0.96, 0.26]}>
             <boxGeometry args={[0.3, 0.02, 0.04]} />
-            <meshBasicMaterial color="#0284c7" />
+            <meshBasicMaterial color={isW02Examined ? '#f59e0b' : '#0284c7'} />
           </mesh>
         </group>
         {/* Sterile White/Cyan Light Strip in Wing 02 */}
@@ -598,13 +604,13 @@ export const ForgottenGameArchitecture: React.FC = () => {
             <boxGeometry args={[0.7, 0.45, 0.6]} />
             <meshStandardMaterial color="#2d3748" roughness={0.65} metalness={0.4} />
           </mesh>
-          {/* Amber Diagnostic CRT Screen (Facing East toward chamber center) */}
+          {/* Diagnostic CRT Screen (Shifts from amber to acknowledged emerald after examination) */}
           <mesh position={[0.36, 1.18, 0]}>
             <boxGeometry args={[0.02, 0.28, 0.46]} />
             <meshStandardMaterial
-              color="#b45309"
-              emissive="#f59e0b"
-              emissiveIntensity={0.65}
+              color={isW03Examined ? '#059669' : '#b45309'}
+              emissive={isW03Examined ? '#10b981' : '#f59e0b'}
+              emissiveIntensity={isW03Examined ? 0.55 : 0.65}
               roughness={0.2}
             />
           </mesh>
@@ -613,10 +619,10 @@ export const ForgottenGameArchitecture: React.FC = () => {
             <cylinderGeometry args={[0.06, 0.06, 0.12, 12]} />
             <meshStandardMaterial color="#06b6d4" emissive="#0891b2" emissiveIntensity={0.4} />
           </mesh>
-          {/* Industrial Warning Label */}
+          {/* Industrial Status Label */}
           <mesh position={[0.36, 0.85, 0]}>
             <boxGeometry args={[0.01, 0.08, 0.35]} />
-            <meshBasicMaterial color="#eab308" />
+            <meshBasicMaterial color={isW03Examined ? '#10b981' : '#eab308'} />
           </mesh>
         </group>
         {/* Industrial Yellow/Black Hazard Border Line */}

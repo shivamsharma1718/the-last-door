@@ -238,6 +238,51 @@ export const GAME10_AREAS: readonly Game10AreaDefinition[] = [
 // 10. Investigation Objects & Proximity Interaction Types (Step 2.3)
 // ---------------------------------------------------------------------------
 
+export type Game10ArtifactType =
+  | 'terminal_log'
+  | 'admissions_registry'
+  | 'optical_relay'
+
+export interface TerminalLogArtifactContent {
+  artifactType: 'terminal_log'
+  recordId: string
+  observationTime: string
+  officialEvent: string
+  anomalousNote: string
+  discrepancyHint: string
+}
+
+export interface AdmissionsRegistryField {
+  label: string
+  value: string
+  redacted?: boolean
+}
+
+export interface AdmissionsRegistryArtifactContent {
+  artifactType: 'admissions_registry'
+  registryNumber: string
+  admissionDetails: string
+  nameField: string
+  redactedFields: readonly AdmissionsRegistryField[]
+  handwrittenCorrection: string
+  discrepancyHint: string
+}
+
+export interface OpticalRelayArtifactContent {
+  artifactType: 'optical_relay'
+  relayId: string
+  sourceSector: string
+  transmissionTimestamp: string
+  commandText: string
+  statusLabel: string
+  contradictionNote: string
+}
+
+export type Game10ArtifactContent =
+  | TerminalLogArtifactContent
+  | AdmissionsRegistryArtifactContent
+  | OpticalRelayArtifactContent
+
 export interface Game10InteractableObject {
   id: string
   name: string
@@ -248,6 +293,7 @@ export interface Game10InteractableObject {
   title: string
   description: string
   hint?: string
+  artifactContent?: Game10ArtifactContent
 }
 
 export interface Game10ProximityState {

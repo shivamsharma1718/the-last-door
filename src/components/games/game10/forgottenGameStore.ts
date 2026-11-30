@@ -24,10 +24,16 @@ import type {
   Game10InteractableObject,
   Game10ProximityState,
   Game10InteractionStatus,
+  Game10JournalEvidenceId,
+  Game10JournalEvidenceEntry,
 } from './game10Types'
 import { INITIAL_GAME10_POS } from './game10Types'
 import { getForgottenGameArea } from './TheForgottenGameArena'
 import { findNearestInteractable } from './interactions/game10InteractionRegistry'
+import {
+  getEvidenceIdForArtifact,
+  getJournalEvidenceForWing,
+} from './evidence/game10EvidenceRegistry'
 import {
   createInitialGame10State,
   discoverEvidence,
@@ -55,6 +61,9 @@ export interface ForgottenGameStoreState extends Game10State {
   inspectingObject: Game10InteractableObject | null
   examinedArtifactIds: readonly string[]
   justDiscoveredArtifactId: string | null
+  collectedEvidenceIds: readonly Game10JournalEvidenceId[]
+  justDiscoveredEvidenceId: Game10JournalEvidenceId | null
+  isJournalOpen: boolean
 }
 
 function buildArtifactPromptText(
@@ -97,6 +106,9 @@ class ForgottenGameStore {
       inspectingObject: null,
       examinedArtifactIds: [],
       justDiscoveredArtifactId: null,
+      collectedEvidenceIds: [],
+      justDiscoveredEvidenceId: null,
+      isJournalOpen: false,
     }
   }
 
@@ -117,10 +129,20 @@ class ForgottenGameStore {
   // --- Lifecycle Management ---
   public setActive(active: boolean): void {
     if (this.state.isActive === active) return
-    this.state = {
-      ...this.state,
-      isActive: active,
-    }
+    this.state = active
+      ? {
+          ...this.state,
+          isActive: true,
+        }
+      : {
+          ...this.state,
+          isActive: false,
+          isJournalOpen: false,
+          interactionStatus: 'exploring',
+          inspectingObject: null,
+          justDiscoveredArtifactId: null,
+          justDiscoveredEvidenceId: null,
+        }
     this.emitChange()
   }
 
@@ -146,6 +168,9 @@ class ForgottenGameStore {
       inspectingObject: null,
       examinedArtifactIds: [],
       justDiscoveredArtifactId: null,
+      collectedEvidenceIds: [],
+      justDiscoveredEvidenceId: null,
+      isJournalOpen: false,
     }
     this.emitChange()
   }
@@ -342,22 +367,36 @@ class ForgottenGameStore {
   }
 
   public interact(): boolean {
-    if (this.state.interactionStatus !== 'exploring' || !this.state.proximity.activeObject) {
+    if (
+      this.state.interactionStatus !== 'exploring' ||
+      this.state.isJournalOpen ||
+      !this.state.proximity.activeObject
+    ) {
       return false
     }
 
     const targetObj = this.state.proximity.activeObject
-    const isNew = !this.state.examinedArtifactIds.includes(targetObj.id)
-    const nextExamined = isNew
+    const isNewArtifact = !this.state.examinedArtifactIds.includes(targetObj.id)
+    const nextExamined = isNewArtifact
       ? [...this.state.examinedArtifactIds, targetObj.id]
       : this.state.examinedArtifactIds
+
+    const mappedEvidenceId = getEvidenceIdForArtifact(targetObj.id)
+    const isNewEvidence =
+      mappedEvidenceId !== undefined &&
+      !this.state.collectedEvidenceIds.includes(mappedEvidenceId)
+    const nextCollectedEvidence = isNewEvidence
+      ? [...this.state.collectedEvidenceIds, mappedEvidenceId]
+      : this.state.collectedEvidenceIds
 
     this.state = {
       ...this.state,
       interactionStatus: 'inspecting',
       inspectingObject: targetObj,
       examinedArtifactIds: nextExamined,
-      justDiscoveredArtifactId: isNew ? targetObj.id : null,
+      justDiscoveredArtifactId: isNewArtifact ? targetObj.id : null,
+      collectedEvidenceIds: nextCollectedEvidence,
+      justDiscoveredEvidenceId: isNewEvidence ? mappedEvidenceId : null,
     }
     this.emitChange()
     return true
@@ -390,10 +429,65 @@ class ForgottenGameStore {
       interactionStatus: 'exploring',
       inspectingObject: null,
       justDiscoveredArtifactId: null,
+      justDiscoveredEvidenceId: null,
       proximity: nextProximity,
     }
     this.emitChange()
     return true
+  }
+
+  // --- Exploration Evidence Journal (Step 2.5) ---
+  public isJournalEvidenceCollected(evidenceId: Game10JournalEvidenceId): boolean {
+    return this.state.collectedEvidenceIds.includes(evidenceId)
+  }
+
+  public getCollectedEvidenceCount(): number {
+    return this.state.collectedEvidenceIds.length
+  }
+
+  public getCollectedEvidenceByWing(
+    wingId: Game10AreaId
+  ): readonly Game10JournalEvidenceEntry[] {
+    return getJournalEvidenceForWing(wingId).filter((entry) =>
+      this.state.collectedEvidenceIds.includes(entry.id)
+    )
+  }
+
+  public openJournal(): boolean {
+    if (
+      !this.state.isActive ||
+      this.state.interactionStatus !== 'exploring' ||
+      this.state.isJournalOpen
+    ) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      isJournalOpen: true,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public closeJournal(): boolean {
+    if (!this.state.isJournalOpen) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      isJournalOpen: false,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public toggleJournal(): boolean {
+    if (this.state.isJournalOpen) {
+      return this.closeJournal()
+    }
+    return this.openJournal()
   }
 
   // --- Progression to Game 11 ---
@@ -423,6 +517,9 @@ class ForgottenGameStore {
       inspectingObject: null,
       examinedArtifactIds: [],
       justDiscoveredArtifactId: null,
+      collectedEvidenceIds: [],
+      justDiscoveredEvidenceId: null,
+      isJournalOpen: false,
     }
     this.emitChange()
   }

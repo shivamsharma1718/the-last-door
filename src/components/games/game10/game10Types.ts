@@ -305,3 +305,23 @@ export interface Game10ProximityState {
 }
 
 export type Game10InteractionStatus = 'exploring' | 'inspecting'
+
+// ---------------------------------------------------------------------------
+// 11. Exploration Evidence Journal Types (Step 2.5)
+// ---------------------------------------------------------------------------
+
+export type Game10JournalEvidenceId =
+  | 'ev_journal_w01_protocol_telemetry'
+  | 'ev_journal_w02_admissions_erasure'
+  | 'ev_journal_w03_relay_override'
+
+export interface Game10JournalEvidenceEntry {
+  id: Game10JournalEvidenceId
+  wingId: Game10AreaId
+  wingLabel: string
+  sourceArtifactId: string
+  linkedMemoryId: MemoryId
+  title: string
+  recordTag: string
+  description: string
+}

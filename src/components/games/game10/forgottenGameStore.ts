@@ -26,6 +26,12 @@ import type {
   Game10InteractionStatus,
   Game10JournalEvidenceId,
   Game10JournalEvidenceEntry,
+  Game10TimelineSlotId,
+  Game10CausalPivotId,
+  Game10TheoryId,
+  Game10ReconstructionStatus,
+  Game10TimelinePlacements,
+  Game10ReconstructionFeedback,
 } from './game10Types'
 import { INITIAL_GAME10_POS } from './game10Types'
 import { getForgottenGameArea } from './TheForgottenGameArena'
@@ -34,6 +40,10 @@ import {
   getEvidenceIdForArtifact,
   getJournalEvidenceForWing,
 } from './evidence/game10EvidenceRegistry'
+import {
+  CANONICAL_TIMELINE_SLOTS,
+  validateReconstruction,
+} from './reconstruction/game10ReconstructionRegistry'
 import {
   createInitialGame10State,
   discoverEvidence,
@@ -64,6 +74,13 @@ export interface ForgottenGameStoreState extends Game10State {
   collectedEvidenceIds: readonly Game10JournalEvidenceId[]
   justDiscoveredEvidenceId: Game10JournalEvidenceId | null
   isJournalOpen: boolean
+  isReconstructionOpen: boolean
+  timelinePlacements: Game10TimelinePlacements
+  selectedCausalPivotId: Game10CausalPivotId | null
+  selectedTheoryId: Game10TheoryId | null
+  reconstructionStatus: Game10ReconstructionStatus
+  reconstructionFeedback: Game10ReconstructionFeedback | null
+  reconstructionAttempts: number
 }
 
 function buildArtifactPromptText(
@@ -109,6 +126,13 @@ class ForgottenGameStore {
       collectedEvidenceIds: [],
       justDiscoveredEvidenceId: null,
       isJournalOpen: false,
+      isReconstructionOpen: false,
+      timelinePlacements: {},
+      selectedCausalPivotId: null,
+      selectedTheoryId: null,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+      reconstructionAttempts: 0,
     }
   }
 
@@ -138,6 +162,7 @@ class ForgottenGameStore {
           ...this.state,
           isActive: false,
           isJournalOpen: false,
+          isReconstructionOpen: false,
           interactionStatus: 'exploring',
           inspectingObject: null,
           justDiscoveredArtifactId: null,
@@ -171,6 +196,13 @@ class ForgottenGameStore {
       collectedEvidenceIds: [],
       justDiscoveredEvidenceId: null,
       isJournalOpen: false,
+      isReconstructionOpen: false,
+      timelinePlacements: {},
+      selectedCausalPivotId: null,
+      selectedTheoryId: null,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+      reconstructionAttempts: 0,
     }
     this.emitChange()
   }
@@ -370,6 +402,7 @@ class ForgottenGameStore {
     if (
       this.state.interactionStatus !== 'exploring' ||
       this.state.isJournalOpen ||
+      this.state.isReconstructionOpen ||
       !this.state.proximity.activeObject
     ) {
       return false
@@ -457,7 +490,8 @@ class ForgottenGameStore {
     if (
       !this.state.isActive ||
       this.state.interactionStatus !== 'exploring' ||
-      this.state.isJournalOpen
+      this.state.isJournalOpen ||
+      this.state.isReconstructionOpen
     ) {
       return false
     }
@@ -490,6 +524,133 @@ class ForgottenGameStore {
     return this.openJournal()
   }
 
+  // --- Forensic Reconstruction Console (Step 2.6) ---
+  public openReconstruction(): boolean {
+    if (
+      !this.state.isActive ||
+      this.state.interactionStatus !== 'exploring' ||
+      this.state.isReconstructionOpen
+    ) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      isJournalOpen: false,
+      isReconstructionOpen: true,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public closeReconstruction(): boolean {
+    if (!this.state.isReconstructionOpen) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      isReconstructionOpen: false,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public toggleReconstruction(): boolean {
+    if (this.state.isReconstructionOpen) {
+      return this.closeReconstruction()
+    }
+    return this.openReconstruction()
+  }
+
+  public placeEvidenceInSlot(
+    slotId: Game10TimelineSlotId,
+    evidenceId: Game10JournalEvidenceId
+  ): boolean {
+    if (
+      !CANONICAL_TIMELINE_SLOTS.some((s) => s.id === slotId) ||
+      !this.state.collectedEvidenceIds.includes(evidenceId)
+    ) {
+      return false
+    }
+
+    const nextPlacements: Game10TimelinePlacements = { ...this.state.timelinePlacements }
+    // Prevent same evidence from occupying multiple slots simultaneously
+    for (const key of Object.keys(nextPlacements) as Game10TimelineSlotId[]) {
+      if (nextPlacements[key] === evidenceId) {
+        delete nextPlacements[key]
+      }
+    }
+    nextPlacements[slotId] = evidenceId
+
+    this.state = {
+      ...this.state,
+      timelinePlacements: nextPlacements,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public clearTimelineSlot(slotId: Game10TimelineSlotId): boolean {
+    if (this.state.timelinePlacements[slotId] === undefined) {
+      return false
+    }
+
+    const nextPlacements: Game10TimelinePlacements = { ...this.state.timelinePlacements }
+    delete nextPlacements[slotId]
+
+    this.state = {
+      ...this.state,
+      timelinePlacements: nextPlacements,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public selectCausalPivot(causalId: Game10CausalPivotId): void {
+    if (this.state.selectedCausalPivotId === causalId) return
+    this.state = {
+      ...this.state,
+      selectedCausalPivotId: causalId,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+    }
+    this.emitChange()
+  }
+
+  public selectReconstructionTheory(theoryId: Game10TheoryId): void {
+    if (this.state.selectedTheoryId === theoryId) return
+    this.state = {
+      ...this.state,
+      selectedTheoryId: theoryId,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+    }
+    this.emitChange()
+  }
+
+  public submitReconstruction(): Game10ReconstructionFeedback {
+    const result = validateReconstruction(
+      this.state.timelinePlacements,
+      this.state.selectedCausalPivotId,
+      this.state.selectedTheoryId,
+      this.state.collectedEvidenceIds
+    )
+
+    this.state = {
+      ...this.state,
+      reconstructionStatus: result.status,
+      reconstructionFeedback: result,
+      reconstructionAttempts: this.state.reconstructionAttempts + 1,
+    }
+    this.emitChange()
+    return result
+  }
+
   // --- Progression to Game 11 ---
   public proceedToGame11 = (): void => {
     if (this.onCompleteCallback) {
@@ -520,6 +681,13 @@ class ForgottenGameStore {
       collectedEvidenceIds: [],
       justDiscoveredEvidenceId: null,
       isJournalOpen: false,
+      isReconstructionOpen: false,
+      timelinePlacements: {},
+      selectedCausalPivotId: null,
+      selectedTheoryId: null,
+      reconstructionStatus: 'idle',
+      reconstructionFeedback: null,
+      reconstructionAttempts: 0,
     }
     this.emitChange()
   }

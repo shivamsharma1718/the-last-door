@@ -33,8 +33,15 @@ export interface TheForgottenGameProps {
 export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
   onComplete,
 }) => {
-  const { resetCounter, interactionStatus, proximity, isJournalOpen } = useForgottenGameStore()
-  const isExploring = interactionStatus === 'exploring' && !isJournalOpen
+  const {
+    resetCounter,
+    interactionStatus,
+    proximity,
+    isJournalOpen,
+    isReconstructionOpen,
+  } = useForgottenGameStore()
+  const isExploring =
+    interactionStatus === 'exploring' && !isJournalOpen && !isReconstructionOpen
 
   // Activate Game 10 store on mount and clean up on unmount
   useEffect(() => {
@@ -47,25 +54,32 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
     }
   }, [onComplete])
 
-  // Prioritized keyboard handler (Escape layer priority, KeyJ journal toggle, KeyE examine)
+  // Prioritized keyboard handler (Escape layer priority, KeyR reconstruction, KeyJ journal, KeyE examine)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
       ) {
         return
       }
 
       if (e.code === 'Escape') {
-        if (isJournalOpen) {
+        if (isReconstructionOpen) {
+          forgottenGameStore.closeReconstruction()
+        } else if (isJournalOpen) {
           forgottenGameStore.closeJournal()
         } else if (interactionStatus === 'inspecting') {
           forgottenGameStore.closeInspection()
         }
-      } else if (e.code === 'KeyJ') {
+      } else if (e.code === 'KeyR') {
         if (interactionStatus === 'exploring') {
+          forgottenGameStore.toggleReconstruction()
+        }
+      } else if (e.code === 'KeyJ') {
+        if (interactionStatus === 'exploring' && !isReconstructionOpen) {
           forgottenGameStore.toggleJournal()
         }
       } else if (e.code === 'KeyE') {
@@ -77,7 +91,7 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [interactionStatus, isJournalOpen, isExploring, proximity.promptText])
+  }, [interactionStatus, isJournalOpen, isReconstructionOpen, isExploring, proximity.promptText])
 
   // Sliding AABB collision constraint preventing player from clipping walls or obstacles
   const handleConstrainPosition = useCallback(

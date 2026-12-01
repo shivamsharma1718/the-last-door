@@ -13,8 +13,21 @@ import React, { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useForgottenGameStore, forgottenGameStore } from './forgottenGameStore'
 import { GAME10_AREAS } from './game10Types'
-import type { Game10AreaId, Game10ArtifactContent } from './game10Types'
-import { CANONICAL_JOURNAL_EVIDENCE } from './evidence/game10EvidenceRegistry'
+import type {
+  Game10AreaId,
+  Game10ArtifactContent,
+  Game10JournalEvidenceId,
+  Game10TimelineSlotId,
+} from './game10Types'
+import {
+  CANONICAL_JOURNAL_EVIDENCE,
+  getJournalEvidenceById,
+} from './evidence/game10EvidenceRegistry'
+import {
+  CANONICAL_TIMELINE_SLOTS,
+  CANONICAL_CAUSAL_PIVOTS,
+  CANONICAL_RECONSTRUCTION_THEORIES,
+} from './reconstruction/game10ReconstructionRegistry'
 
 function getAccentColor(content?: Game10ArtifactContent): string {
   if (!content) return '#38bdf8'
@@ -39,8 +52,16 @@ export const TheForgottenGameUI: React.FC = () => {
     collectedEvidenceIds,
     justDiscoveredEvidenceId,
     isJournalOpen,
+    isReconstructionOpen,
+    timelinePlacements,
+    selectedCausalPivotId,
+    selectedTheoryId,
+    reconstructionStatus,
+    reconstructionFeedback,
+    reconstructionAttempts,
   } = useForgottenGameStore()
 
+  const [activeSlotId, setActiveSlotId] = useState<Game10TimelineSlotId>('slot_1_earliest')
   const [visibleAreaId, setVisibleAreaId] = useState<Game10AreaId | null>(null)
   const [isFading, setIsFading] = useState<boolean>(false)
   const timerRef = useRef<number | null>(null)
@@ -316,15 +337,24 @@ export const TheForgottenGameUI: React.FC = () => {
   const handleCloseJournal = () => {
     forgottenGameStore.closeJournal()
   }
+  const handleCloseReconstruction = () => {
+    forgottenGameStore.closeReconstruction()
+  }
+  const handlePlaceEvidence = (evidenceId: Game10JournalEvidenceId) => {
+    forgottenGameStore.placeEvidenceInSlot(activeSlotId, evidenceId)
+    const nextEmpty = CANONICAL_TIMELINE_SLOTS.find(
+      (s) => s.id !== activeSlotId && !timelinePlacements[s.id]
+    )
+    if (nextEmpty) {
+      setActiveSlotId(nextEmpty.id)
+    }
+  }
 
   const uiContent = (
     <>
-      {/* 0. Subtle Evidence Journal HUD Trigger */}
-      {interactionStatus === 'exploring' && !isJournalOpen && (
-        <button
-          id="game10-journal-hud-trigger"
-          type="button"
-          onClick={() => forgottenGameStore.openJournal()}
+      {/* 0. Subtle Exploration HUD Triggers */}
+      {interactionStatus === 'exploring' && !isJournalOpen && !isReconstructionOpen && (
+        <div
           style={{
             position: 'fixed',
             top: '28px',
@@ -332,35 +362,86 @@ export const TheForgottenGameUI: React.FC = () => {
             zIndex: 910,
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
-            padding: '8px 14px',
-            backgroundColor: 'rgba(2, 6, 15, 0.88)',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
-            borderRadius: '4px',
-            color: '#e2e8f0',
-            fontFamily: 'monospace',
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '0.1em',
-            cursor: 'pointer',
-            backdropFilter: 'blur(8px)',
+            gap: '10px',
           }}
         >
-          <span
+          <button
+            id="game10-journal-hud-trigger"
+            type="button"
+            onClick={() => forgottenGameStore.openJournal()}
             style={{
-              padding: '2px 6px',
-              backgroundColor: '#38bdf8',
-              color: '#020617',
-              borderRadius: '2px',
-              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 14px',
+              backgroundColor: 'rgba(2, 6, 15, 0.88)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              borderRadius: '4px',
+              color: '#e2e8f0',
+              fontFamily: 'monospace',
+              fontSize: '11px',
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              cursor: 'pointer',
+              backdropFilter: 'blur(8px)',
             }}
           >
-            J
-          </span>
-          <span>
-            EVIDENCE ({collectedEvidenceCount}/{totalEvidenceCount})
-          </span>
-        </button>
+            <span
+              style={{
+                padding: '2px 6px',
+                backgroundColor: '#38bdf8',
+                color: '#020617',
+                borderRadius: '2px',
+                fontWeight: 800,
+              }}
+            >
+              J
+            </span>
+            <span>
+              EVIDENCE ({collectedEvidenceCount}/{totalEvidenceCount})
+            </span>
+          </button>
+
+          <button
+            id="game10-reconstruction-hud-trigger"
+            type="button"
+            onClick={() => forgottenGameStore.openReconstruction()}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 14px',
+              backgroundColor: 'rgba(2, 6, 15, 0.88)',
+              border:
+                reconstructionStatus === 'validated'
+                  ? '1px solid rgba(16, 185, 129, 0.5)'
+                  : '1px solid rgba(245, 158, 11, 0.4)',
+              borderRadius: '4px',
+              color: '#e2e8f0',
+              fontFamily: 'monospace',
+              fontSize: '11px',
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              cursor: 'pointer',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <span
+              style={{
+                padding: '2px 6px',
+                backgroundColor: reconstructionStatus === 'validated' ? '#10b981' : '#f59e0b',
+                color: '#020617',
+                borderRadius: '2px',
+                fontWeight: 800,
+              }}
+            >
+              R
+            </span>
+            <span>
+              {reconstructionStatus === 'validated' ? 'VALIDATED' : 'RECONSTRUCT'}
+            </span>
+          </button>
+        </div>
       )}
       {/* 1. Sector Location Banner */}
       {visibleAreaId && areaDef && (
@@ -413,7 +494,10 @@ export const TheForgottenGameUI: React.FC = () => {
       )}
 
       {/* 2. Contextual Interaction Prompt (Driven by Store Single Source of Truth) */}
-      {interactionStatus === 'exploring' && !isJournalOpen && proximity.promptText && (
+      {interactionStatus === 'exploring' &&
+        !isJournalOpen &&
+        !isReconstructionOpen &&
+        proximity.promptText && (
         <div
           id="game10-interaction-prompt"
           style={{
@@ -847,7 +931,26 @@ export const TheForgottenGameUI: React.FC = () => {
             </div>
 
             {/* Footer */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => forgottenGameStore.openReconstruction()}
+                style={{
+                  padding: '9px 18px',
+                  backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                  color: '#fbbf24',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  borderRadius: '4px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  cursor: 'pointer',
+                  fontFamily: 'monospace',
+                }}
+              >
+                OPEN RECONSTRUCTION CONSOLE [R]
+              </button>
+
               <button
                 type="button"
                 onClick={handleCloseJournal}
@@ -865,6 +968,376 @@ export const TheForgottenGameUI: React.FC = () => {
                 }}
               >
                 CLOSE [ESC / J]
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Forensic Reconstruction Console Modal (Step 2.6) */}
+      {isReconstructionOpen && (
+        <div
+          id="game10-reconstruction-overlay"
+          onClick={handleCloseReconstruction}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1020,
+            backgroundColor: 'rgba(2, 6, 15, 0.88)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            id="game10-reconstruction-modal"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '780px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              backgroundColor: '#090d16',
+              border:
+                reconstructionStatus === 'validated'
+                  ? '1px solid rgba(16, 185, 129, 0.5)'
+                  : '1px solid rgba(245, 158, 11, 0.4)',
+              borderRadius: '5px',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.95)',
+              padding: '24px 28px',
+              fontFamily: 'monospace',
+              color: '#e2e8f0',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            {/* Console Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+                <span
+                  style={{
+                    fontSize: '12px',
+                    letterSpacing: '0.16em',
+                    color: reconstructionStatus === 'validated' ? '#10b981' : '#f59e0b',
+                    fontWeight: 700,
+                  }}
+                >
+                  FORENSIC RECONSTRUCTION CONSOLE // NODE-10
+                </span>
+                <span
+                  style={{
+                    fontSize: '10px',
+                    padding: '2px 7px',
+                    borderRadius: '2px',
+                    backgroundColor: 'rgba(148, 163, 184, 0.1)',
+                    border: '1px solid rgba(148, 163, 184, 0.25)',
+                    color: '#94a3b8',
+                  }}
+                >
+                  ATTEMPTS: {reconstructionAttempts}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseReconstruction}
+                aria-label="Disengage Reconstruction Console"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#94a3b8',
+                  fontSize: '16px',
+                  cursor: 'pointer',
+                  padding: '2px 6px',
+                  fontFamily: 'monospace',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ fontSize: '12px', color: '#94a3b8', lineHeight: 1.5 }}>
+              Establish the chronological sequence of recovered records, identify the primary causal pivot, and select the interpretation model that accounts for the archive.
+            </div>
+
+            {/* Section A: Evidence Buffer (No Wing Labels Shown) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '10.5px', color: '#64748b', letterSpacing: '0.14em' }}>
+                RECOVERED EVIDENCE BUFFER ({collectedEvidenceCount}/{totalEvidenceCount})
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+                {CANONICAL_JOURNAL_EVIDENCE.map((entry) => {
+                  const isCollected = collectedEvidenceIds.includes(entry.id)
+                  if (!isCollected) {
+                    return (
+                      <div
+                        key={`buf-${entry.id}`}
+                        style={{
+                          padding: '10px 12px',
+                          backgroundColor: 'rgba(15, 23, 42, 0.4)',
+                          border: '1px solid rgba(148, 163, 184, 0.16)',
+                          borderRadius: '4px',
+                          fontSize: '11px',
+                          color: '#475569',
+                        }}
+                      >
+                        [ BUFFER EMPTY — RECORD NOT YET RECOVERED ]
+                      </div>
+                    )
+                  }
+
+                  const assignedSlot = CANONICAL_TIMELINE_SLOTS.find(
+                    (s) => timelinePlacements[s.id] === entry.id
+                  )
+
+                  return (
+                    <button
+                      key={`buf-${entry.id}`}
+                      type="button"
+                      onClick={() => handlePlaceEvidence(entry.id)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 12px',
+                        backgroundColor: assignedSlot ? 'rgba(56, 189, 248, 0.08)' : '#050911',
+                        border: assignedSlot
+                          ? '1px solid rgba(56, 189, 248, 0.45)'
+                          : '1px solid rgba(148, 163, 184, 0.25)',
+                        borderRadius: '4px',
+                        color: '#e2e8f0',
+                        cursor: 'pointer',
+                        fontFamily: 'monospace',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#38bdf8' }}>
+                        <span>{entry.recordTag}</span>
+                        {assignedSlot && <span>[{assignedSlot.label}]</span>}
+                      </div>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#f8fafc' }}>
+                        {entry.title}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.45 }}>
+                        {entry.description}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Section B: Chronological Timeline Slots */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '10.5px', color: '#64748b', letterSpacing: '0.14em' }}>
+                CHRONOLOGICAL SEQUENCE (SELECT SLOT, THEN PATCH RECORD)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+                {CANONICAL_TIMELINE_SLOTS.map((slot) => {
+                  const placedId = timelinePlacements[slot.id]
+                  const placedEntry = placedId ? getJournalEvidenceById(placedId) : undefined
+                  const isActiveSlot = activeSlotId === slot.id
+
+                  return (
+                    <div
+                      key={slot.id}
+                      onClick={() => setActiveSlotId(slot.id)}
+                      style={{
+                        padding: '10px 12px',
+                        backgroundColor: isActiveSlot ? 'rgba(245, 158, 11, 0.08)' : '#050911',
+                        border: isActiveSlot
+                          ? '1px solid rgba(245, 158, 11, 0.6)'
+                          : '1px solid rgba(148, 163, 184, 0.25)',
+                        borderRadius: '4px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: isActiveSlot ? '#fbbf24' : '#38bdf8' }}>
+                          {slot.label}
+                        </span>
+                        {placedEntry && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              forgottenGameStore.clearTimelineSlot(slot.id)
+                            }}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#94a3b8',
+                              fontSize: '10px',
+                              cursor: 'pointer',
+                              fontFamily: 'monospace',
+                            }}
+                          >
+                            [CLEAR]
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '9.5px', color: '#64748b', letterSpacing: '0.06em' }}>
+                        {slot.sublabel}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: placedEntry ? '#f8fafc' : '#475569', fontWeight: placedEntry ? 700 : 400 }}>
+                        {placedEntry ? placedEntry.title : '[ SELECT RECORD FROM BUFFER ]'}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Section C: Causal Pivot */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '10.5px', color: '#64748b', letterSpacing: '0.14em' }}>
+                PRIMARY CAUSAL PIVOT
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {CANONICAL_CAUSAL_PIVOTS.map((pivot) => {
+                  const isSelected = selectedCausalPivotId === pivot.id
+                  return (
+                    <button
+                      key={pivot.id}
+                      type="button"
+                      onClick={() => forgottenGameStore.selectCausalPivot(pivot.id)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '9px 12px',
+                        backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.1)' : '#050911',
+                        border: isSelected
+                          ? '1px solid rgba(56, 189, 248, 0.55)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
+                        borderRadius: '4px',
+                        color: '#e2e8f0',
+                        cursor: 'pointer',
+                        fontFamily: 'monospace',
+                        fontSize: '11.5px',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <span style={{ color: isSelected ? '#38bdf8' : '#64748b', fontWeight: 700, marginRight: '8px' }}>
+                        [{isSelected ? '●' : '○'} {pivot.label}]
+                      </span>
+                      {pivot.description}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Section D: Interpretation Model */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '10.5px', color: '#64748b', letterSpacing: '0.14em' }}>
+                INTERPRETATION MODEL
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {CANONICAL_RECONSTRUCTION_THEORIES.map((theory) => {
+                  const isSelected = selectedTheoryId === theory.id
+                  return (
+                    <button
+                      key={theory.id}
+                      type="button"
+                      onClick={() => forgottenGameStore.selectReconstructionTheory(theory.id)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 12px',
+                        backgroundColor: isSelected ? 'rgba(245, 158, 11, 0.1)' : '#050911',
+                        border: isSelected
+                          ? '1px solid rgba(245, 158, 11, 0.55)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
+                        borderRadius: '4px',
+                        color: '#e2e8f0',
+                        cursor: 'pointer',
+                        fontFamily: 'monospace',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                      }}
+                    >
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: isSelected ? '#fbbf24' : '#f8fafc' }}>
+                        [{isSelected ? '●' : '○'}] {theory.title}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.45 }}>
+                        {theory.summary}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Diagnostic Output */}
+            {reconstructionFeedback && (
+              <div
+                id="game10-reconstruction-feedback"
+                style={{
+                  padding: '10px 14px',
+                  backgroundColor: reconstructionFeedback.isValid
+                    ? 'rgba(16, 185, 129, 0.1)'
+                    : 'rgba(245, 158, 11, 0.08)',
+                  borderLeft: reconstructionFeedback.isValid
+                    ? '3px solid #10b981'
+                    : '3px solid #f59e0b',
+                  fontSize: '11.5px',
+                  color: reconstructionFeedback.isValid ? '#6ee7b7' : '#fde68a',
+                  lineHeight: 1.5,
+                }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: '2px' }}>
+                  {reconstructionFeedback.headline}
+                </div>
+                {reconstructionFeedback.detail}
+              </div>
+            )}
+
+            {/* Console Footer */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <button
+                id="game10-reconstruction-submit"
+                type="button"
+                onClick={() => forgottenGameStore.submitReconstruction()}
+                style={{
+                  padding: '9px 20px',
+                  backgroundColor: reconstructionStatus === 'validated' ? '#065f46' : '#1e293b',
+                  color: reconstructionStatus === 'validated' ? '#6ee7b7' : '#fbbf24',
+                  border:
+                    reconstructionStatus === 'validated'
+                      ? '1px solid rgba(16, 185, 129, 0.6)'
+                      : '1px solid rgba(245, 158, 11, 0.55)',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  cursor: 'pointer',
+                  fontFamily: 'monospace',
+                }}
+              >
+                VALIDATE RECONSTRUCTION
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCloseReconstruction}
+                style={{
+                  padding: '9px 20px',
+                  backgroundColor: '#1e293b',
+                  color: '#94a3b8',
+                  border: '1px solid rgba(148, 163, 184, 0.35)',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  letterSpacing: '0.12em',
+                  cursor: 'pointer',
+                  fontFamily: 'monospace',
+                }}
+              >
+                DISENGAGE [ESC / R]
               </button>
             </div>
           </div>

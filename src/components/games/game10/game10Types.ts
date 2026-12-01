@@ -325,3 +325,42 @@ export interface Game10JournalEvidenceEntry {
   recordTag: string
   description: string
 }
+
+// ---------------------------------------------------------------------------
+// 12. Evidence Reconstruction & Validation Types (Step 2.6)
+// ---------------------------------------------------------------------------
+
+export type Game10TimelineSlotId =
+  | 'slot_1_earliest'
+  | 'slot_2_intermediate'
+  | 'slot_3_terminal'
+
+export type Game10CausalPivotId =
+  | 'causal_early_sensor_skew'
+  | 'causal_survival_enabled_defiance'
+  | 'causal_assimilation_first'
+
+export type Game10TheoryId =
+  | 'theory_sensor_drift'
+  | 'theory_archival_revision'
+  | 'theory_cognitive_artifact'
+
+export type Game10ReconstructionStatus = 'idle' | 'invalid' | 'validated'
+
+export type Game10ReconstructionReason =
+  | 'incomplete'
+  | 'inconsistent_sequence'
+  | 'unsupported_model'
+  | 'validated'
+
+export type Game10TimelinePlacements = Partial<
+  Record<Game10TimelineSlotId, Game10JournalEvidenceId>
+>
+
+export interface Game10ReconstructionFeedback {
+  status: Exclude<Game10ReconstructionStatus, 'idle'>
+  reason: Game10ReconstructionReason
+  isValid: boolean
+  headline: string
+  detail: string
+}

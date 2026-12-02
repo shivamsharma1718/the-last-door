@@ -32,6 +32,7 @@ import type {
   Game10ReconstructionStatus,
   Game10TimelinePlacements,
   Game10ReconstructionFeedback,
+  Game10VerdictPhase,
 } from './game10Types'
 import { INITIAL_GAME10_POS } from './game10Types'
 import { getForgottenGameArea } from './TheForgottenGameArena'
@@ -46,6 +47,7 @@ import {
 } from './reconstruction/game10ReconstructionRegistry'
 import {
   createInitialGame10State,
+  getFinalDecisionDefinition,
   discoverEvidence,
   verifyEvidence,
   evaluateMemoryDecision,
@@ -81,6 +83,9 @@ export interface ForgottenGameStoreState extends Game10State {
   reconstructionStatus: Game10ReconstructionStatus
   reconstructionFeedback: Game10ReconstructionFeedback | null
   reconstructionAttempts: number
+  verdictPhase: Game10VerdictPhase
+  cinematicBeat: 0 | 1 | 2
+  hasTriggeredGame11Transition: boolean
 }
 
 function buildArtifactPromptText(
@@ -99,9 +104,19 @@ class ForgottenGameStore {
   private state: ForgottenGameStoreState
   private listeners: Set<() => void> = new Set()
   private onCompleteCallback?: () => void
+  private cinematicTimerId: ReturnType<typeof setTimeout> | null = null
+  private cinematicRunToken: number = 0
 
   constructor() {
     this.state = this.buildInitialState()
+  }
+
+  private clearCinematicTimer(): void {
+    if (this.cinematicTimerId !== null) {
+      clearTimeout(this.cinematicTimerId)
+      this.cinematicTimerId = null
+    }
+    this.cinematicRunToken++
   }
 
   private buildInitialState(): ForgottenGameStoreState {
@@ -133,6 +148,9 @@ class ForgottenGameStore {
       reconstructionStatus: 'idle',
       reconstructionFeedback: null,
       reconstructionAttempts: 0,
+      verdictPhase: 'closed',
+      cinematicBeat: 0,
+      hasTriggeredGame11Transition: false,
     }
   }
 
@@ -153,6 +171,9 @@ class ForgottenGameStore {
   // --- Lifecycle Management ---
   public setActive(active: boolean): void {
     if (this.state.isActive === active) return
+    if (!active) {
+      this.clearCinematicTimer()
+    }
     this.state = active
       ? {
           ...this.state,
@@ -163,6 +184,8 @@ class ForgottenGameStore {
           isActive: false,
           isJournalOpen: false,
           isReconstructionOpen: false,
+          verdictPhase: 'closed',
+          cinematicBeat: 0,
           interactionStatus: 'exploring',
           inspectingObject: null,
           justDiscoveredArtifactId: null,
@@ -176,6 +199,7 @@ class ForgottenGameStore {
   }
 
   public initFreshRun(): void {
+    this.clearCinematicTimer()
     const base = this.buildInitialState()
     this.state = {
       ...base,
@@ -203,6 +227,9 @@ class ForgottenGameStore {
       reconstructionStatus: 'idle',
       reconstructionFeedback: null,
       reconstructionAttempts: 0,
+      verdictPhase: 'closed',
+      cinematicBeat: 0,
+      hasTriggeredGame11Transition: false,
     }
     this.emitChange()
   }
@@ -403,12 +430,16 @@ class ForgottenGameStore {
       this.state.interactionStatus !== 'exploring' ||
       this.state.isJournalOpen ||
       this.state.isReconstructionOpen ||
+      this.state.verdictPhase !== 'closed' ||
       !this.state.proximity.activeObject
     ) {
       return false
     }
 
     const targetObj = this.state.proximity.activeObject
+    if (targetObj.id === 'obj_core_memory_matrix') {
+      return this.openVerdictTerminal()
+    }
     const isNewArtifact = !this.state.examinedArtifactIds.includes(targetObj.id)
     const nextExamined = isNewArtifact
       ? [...this.state.examinedArtifactIds, targetObj.id]
@@ -491,7 +522,8 @@ class ForgottenGameStore {
       !this.state.isActive ||
       this.state.interactionStatus !== 'exploring' ||
       this.state.isJournalOpen ||
-      this.state.isReconstructionOpen
+      this.state.isReconstructionOpen ||
+      this.state.verdictPhase !== 'closed'
     ) {
       return false
     }
@@ -529,7 +561,8 @@ class ForgottenGameStore {
     if (
       !this.state.isActive ||
       this.state.interactionStatus !== 'exploring' ||
-      this.state.isReconstructionOpen
+      this.state.isReconstructionOpen ||
+      (this.state.verdictPhase !== 'closed' && this.state.verdictPhase !== 'locked_notice')
     ) {
       return false
     }
@@ -537,6 +570,7 @@ class ForgottenGameStore {
     this.state = {
       ...this.state,
       isJournalOpen: false,
+      verdictPhase: 'closed',
       isReconstructionOpen: true,
     }
     this.emitChange()
@@ -651,8 +685,213 @@ class ForgottenGameStore {
     return result
   }
 
+  // --- Final Verdict & Ending Cinematic (Step 2.7) ---
+  public isCoreVerdictUnlocked(): boolean {
+    return this.state.reconstructionStatus === 'validated'
+  }
+
+  public openVerdictTerminal(): boolean {
+    if (
+      !this.state.isActive ||
+      this.state.interactionStatus !== 'exploring' ||
+      this.state.isFinalDecisionConfirmed ||
+      this.state.verdictPhase === 'cinematic' ||
+      this.state.verdictPhase === 'resolved'
+    ) {
+      return false
+    }
+
+    if (this.state.reconstructionStatus !== 'validated') {
+      this.state = {
+        ...this.state,
+        isJournalOpen: false,
+        isReconstructionOpen: false,
+        verdictPhase: 'locked_notice',
+      }
+      this.emitChange()
+      return true
+    }
+
+    this.state = {
+      ...this.state,
+      isJournalOpen: false,
+      isReconstructionOpen: false,
+      currentStage: 'final_decision',
+      verdictPhase: 'selecting',
+    }
+    this.emitChange()
+    return true
+  }
+
+  public closeVerdictTerminal(): boolean {
+    if (
+      this.state.verdictPhase !== 'locked_notice' &&
+      this.state.verdictPhase !== 'selecting' &&
+      this.state.verdictPhase !== 'confirming'
+    ) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      verdictPhase: 'closed',
+    }
+    this.emitChange()
+    return true
+  }
+
+  public selectVerdictChoice(choice: FinalDecisionChoice): boolean {
+    if (
+      (this.state.verdictPhase !== 'selecting' && this.state.verdictPhase !== 'confirming') ||
+      this.state.isFinalDecisionConfirmed
+    ) {
+      return false
+    }
+
+    const def = getFinalDecisionDefinition(choice)
+    if (!def) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      selectedFinalChoice: choice,
+      finalDecision: choice,
+      verdictPhase: 'selecting',
+    }
+    this.emitChange()
+    return true
+  }
+
+  public cancelVerdictSelection(): boolean {
+    if (
+      (this.state.verdictPhase !== 'selecting' && this.state.verdictPhase !== 'confirming') ||
+      this.state.isFinalDecisionConfirmed
+    ) {
+      return false
+    }
+
+    if (this.state.verdictPhase === 'confirming') {
+      this.state = {
+        ...this.state,
+        verdictPhase: 'selecting',
+      }
+      this.emitChange()
+      return true
+    }
+
+    if (this.state.selectedFinalChoice === null && this.state.finalDecision === null) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      selectedFinalChoice: null,
+      finalDecision: null,
+    }
+    this.emitChange()
+    return true
+  }
+
+  public requestVerdictConfirmation(): boolean {
+    if (
+      this.state.verdictPhase !== 'selecting' ||
+      this.state.selectedFinalChoice === null ||
+      this.state.isFinalDecisionConfirmed
+    ) {
+      return false
+    }
+
+    this.state = {
+      ...this.state,
+      verdictPhase: 'confirming',
+    }
+    this.emitChange()
+    return true
+  }
+
+  public confirmVerdictChoice(): boolean {
+    if (
+      !this.state.isActive ||
+      this.state.reconstructionStatus !== 'validated' ||
+      this.state.verdictPhase !== 'confirming' ||
+      this.state.selectedFinalChoice === null ||
+      this.state.isFinalDecisionConfirmed
+    ) {
+      return false
+    }
+
+    const def = getFinalDecisionDefinition(this.state.selectedFinalChoice)
+    if (!def) {
+      return false
+    }
+
+    this.clearCinematicTimer()
+    const token = this.cinematicRunToken
+
+    this.state = {
+      ...this.state,
+      isFinalDecisionConfirmed: true,
+      ending: def.ending,
+      currentStage: 'ending',
+      verdictPhase: 'cinematic',
+      cinematicBeat: 0,
+      lastMessage: def.narrativeOutcome,
+    }
+    this.emitChange()
+
+    const scheduleBeat = (delayMs: number, onTick: () => void) => {
+      this.cinematicTimerId = setTimeout(() => {
+        if (
+          token !== this.cinematicRunToken ||
+          !this.state.isActive ||
+          this.state.verdictPhase !== 'cinematic'
+        ) {
+          return
+        }
+        onTick()
+      }, delayMs)
+    }
+
+    scheduleBeat(1500, () => {
+      this.state = { ...this.state, cinematicBeat: 1 }
+      this.emitChange()
+      scheduleBeat(1500, () => {
+        this.state = { ...this.state, cinematicBeat: 2 }
+        this.emitChange()
+        scheduleBeat(1500, () => {
+          this.cinematicTimerId = null
+          this.state = {
+            ...this.state,
+            verdictPhase: 'resolved',
+            isGameCompleted: true,
+          }
+          this.emitChange()
+        })
+      })
+    })
+
+    return true
+  }
+
   // --- Progression to Game 11 ---
   public proceedToGame11 = (): void => {
+    if (
+      !this.state.isFinalDecisionConfirmed ||
+      this.state.ending !== 'ending_remember' ||
+      !this.state.isGameCompleted ||
+      this.state.verdictPhase === 'cinematic' ||
+      this.state.hasTriggeredGame11Transition
+    ) {
+      return
+    }
+
+    this.state = {
+      ...this.state,
+      hasTriggeredGame11Transition: true,
+    }
+    this.emitChange()
+
     if (this.onCompleteCallback) {
       this.onCompleteCallback()
     }
@@ -660,6 +899,7 @@ class ForgottenGameStore {
 
   // --- Clean Reset ---
   public resetGame = (): void => {
+    this.clearCinematicTimer()
     const base = resetGame10State(this.state)
     this.state = {
       ...base,
@@ -688,6 +928,9 @@ class ForgottenGameStore {
       reconstructionStatus: 'idle',
       reconstructionFeedback: null,
       reconstructionAttempts: 0,
+      verdictPhase: 'closed',
+      cinematicBeat: 0,
+      hasTriggeredGame11Transition: false,
     }
     this.emitChange()
   }

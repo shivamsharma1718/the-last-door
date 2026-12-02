@@ -86,6 +86,17 @@ export const GAME10_INTERACTION_OBJECTS: readonly Game10InteractableObject[] = [
         'PHYSICAL FIBER SNAPSHOT SHOWS MANUAL OVERRIDE PULSE SENT PRIOR TO ARCHIVE LOCK. SOMEONE REWROTE THE VERDICT AFTER TRANSMISSION.',
     },
   },
+  {
+    id: 'obj_core_memory_matrix',
+    name: 'Memory Core Judgment Terminal',
+    areaId: 'memory_core_chamber',
+    worldPosition: [0.0, 1.0, -16.0],
+    interactionRadius: 3.4,
+    isInteractable: true,
+    title: 'MEMORY CORE // FINAL VERDICT',
+    description:
+      'The suspended cognitive prism hums above the central dais, awaiting final verdict authorization.',
+  },
 ] as const
 
 // ---------------------------------------------------------------------------

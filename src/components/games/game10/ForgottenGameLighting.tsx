@@ -14,18 +14,43 @@
 import React, { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { useForgottenGameStore } from './forgottenGameStore'
 
 export const ForgottenGameLighting: React.FC = () => {
   const coreLightRef = useRef<THREE.PointLight>(null!)
   const wing01BeaconRef = useRef<THREE.PointLight>(null!)
   const opticalPulseRef = useRef<THREE.PointLight>(null!)
+  const { verdictPhase, ending, memoryIntegrity, reconstructionStatus } =
+    useForgottenGameStore()
+
+  const isEndingActive = verdictPhase === 'cinematic' || verdictPhase === 'resolved'
+  const coreColor = isEndingActive
+    ? ending === 'ending_erase'
+      ? '#334155'
+      : ending === 'ending_accept'
+      ? '#dc2626'
+      : '#e0f2fe'
+    : reconstructionStatus === 'validated'
+    ? '#38bdf8'
+    : '#06b6d4'
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
 
-    // Memory Core Chamber: cognitive pulsing rhythm of the suspended core
+    // Memory Core Chamber: cognitive pulsing or ending cinematic reaction
     if (coreLightRef.current) {
-      coreLightRef.current.intensity = 1.35 + Math.sin(t * 2.2) * 0.35
+      if (isEndingActive) {
+        if (ending === 'ending_erase') {
+          coreLightRef.current.intensity = 0.15
+        } else if (ending === 'ending_accept') {
+          coreLightRef.current.intensity = 1.85 + Math.sin(t * 4.5) * 0.45
+        } else {
+          const interference = memoryIntegrity < 3 ? Math.sin(t * 14.0) * 0.18 : 0
+          coreLightRef.current.intensity = 2.4 + Math.sin(t * 3.0) * 0.3 + interference
+        }
+      } else {
+        coreLightRef.current.intensity = 1.35 + Math.sin(t * 2.2) * 0.35
+      }
     }
 
     // Wing 01 (The First Rule): subtle observation cycle pulse
@@ -198,7 +223,7 @@ export const ForgottenGameLighting: React.FC = () => {
       <pointLight
         ref={coreLightRef}
         position={[0, 3.2, -16.0]}
-        color="#06b6d4"
+        color={coreColor}
         intensity={1.4}
         distance={18.0}
         decay={2}

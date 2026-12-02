@@ -39,9 +39,13 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
     proximity,
     isJournalOpen,
     isReconstructionOpen,
+    verdictPhase,
   } = useForgottenGameStore()
   const isExploring =
-    interactionStatus === 'exploring' && !isJournalOpen && !isReconstructionOpen
+    interactionStatus === 'exploring' &&
+    !isJournalOpen &&
+    !isReconstructionOpen &&
+    verdictPhase === 'closed'
 
   // Activate Game 10 store on mount and clean up on unmount
   useEffect(() => {
@@ -54,7 +58,7 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
     }
   }, [onComplete])
 
-  // Prioritized keyboard handler (Escape layer priority, KeyR reconstruction, KeyJ journal, KeyE examine)
+  // Prioritized keyboard handler (Verdict/Ending > Reconstruction > Journal > Inspection)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return
@@ -67,7 +71,13 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
       }
 
       if (e.code === 'Escape') {
-        if (isReconstructionOpen) {
+        if (verdictPhase === 'cinematic' || verdictPhase === 'resolved') {
+          return
+        } else if (verdictPhase === 'confirming') {
+          forgottenGameStore.cancelVerdictSelection()
+        } else if (verdictPhase === 'selecting' || verdictPhase === 'locked_notice') {
+          forgottenGameStore.closeVerdictTerminal()
+        } else if (isReconstructionOpen) {
           forgottenGameStore.closeReconstruction()
         } else if (isJournalOpen) {
           forgottenGameStore.closeJournal()
@@ -75,11 +85,18 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
           forgottenGameStore.closeInspection()
         }
       } else if (e.code === 'KeyR') {
-        if (interactionStatus === 'exploring') {
+        if (
+          interactionStatus === 'exploring' &&
+          (verdictPhase === 'closed' || verdictPhase === 'locked_notice')
+        ) {
           forgottenGameStore.toggleReconstruction()
         }
       } else if (e.code === 'KeyJ') {
-        if (interactionStatus === 'exploring' && !isReconstructionOpen) {
+        if (
+          interactionStatus === 'exploring' &&
+          !isReconstructionOpen &&
+          verdictPhase === 'closed'
+        ) {
           forgottenGameStore.toggleJournal()
         }
       } else if (e.code === 'KeyE') {
@@ -91,7 +108,14 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [interactionStatus, isJournalOpen, isReconstructionOpen, isExploring, proximity.promptText])
+  }, [
+    interactionStatus,
+    isJournalOpen,
+    isReconstructionOpen,
+    verdictPhase,
+    isExploring,
+    proximity.promptText,
+  ])
 
   // Sliding AABB collision constraint preventing player from clipping walls or obstacles
   const handleConstrainPosition = useCallback(

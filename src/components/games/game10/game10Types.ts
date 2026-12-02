@@ -364,3 +364,15 @@ export interface Game10ReconstructionFeedback {
   headline: string
   detail: string
 }
+
+// ---------------------------------------------------------------------------
+// 13. Final Verdict & Ending Sequence Types (Step 2.7)
+// ---------------------------------------------------------------------------
+
+export type Game10VerdictPhase =
+  | 'closed'
+  | 'locked_notice'
+  | 'selecting'
+  | 'confirming'
+  | 'cinematic'
+  | 'resolved'

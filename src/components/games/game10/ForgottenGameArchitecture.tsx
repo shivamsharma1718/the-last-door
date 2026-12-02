@@ -12,10 +12,42 @@ import React from 'react'
 import { useForgottenGameStore } from './forgottenGameStore'
 
 export const ForgottenGameArchitecture: React.FC = () => {
-  const { examinedArtifactIds } = useForgottenGameStore()
+  const {
+    examinedArtifactIds,
+    verdictPhase,
+    ending,
+    reconstructionStatus,
+  } = useForgottenGameStore()
   const isW01Examined = examinedArtifactIds.includes('obj_w01_observation_log')
   const isW02Examined = examinedArtifactIds.includes('obj_w02_admissions_ledger')
   const isW03Examined = examinedArtifactIds.includes('obj_w03_optical_relay')
+
+  const isEndingActive = verdictPhase === 'cinematic' || verdictPhase === 'resolved'
+  const corePrismColor = isEndingActive
+    ? ending === 'ending_erase'
+      ? '#1e293b'
+      : ending === 'ending_accept'
+      ? '#dc2626'
+      : '#e0f2fe'
+    : reconstructionStatus === 'validated'
+    ? '#38bdf8'
+    : '#06b6d4'
+  const coreEmissiveColor = isEndingActive
+    ? ending === 'ending_erase'
+      ? '#0f172a'
+      : ending === 'ending_accept'
+      ? '#991b1b'
+      : '#38bdf8'
+    : '#0284c7'
+  const coreEmissiveIntensity = isEndingActive
+    ? ending === 'ending_erase'
+      ? 0.08
+      : ending === 'ending_accept'
+      ? 1.1
+      : 1.4
+    : reconstructionStatus === 'validated'
+    ? 0.85
+    : 0.6
 
   return (
     <group name="forgotten-game-architecture">
@@ -85,7 +117,7 @@ export const ForgottenGameArchitecture: React.FC = () => {
         {/* Concentric Cyan Floor Ring Inlay */}
         <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[1.9, 2.05, 32]} />
-          <meshBasicMaterial color="#06b6d4" />
+          <meshBasicMaterial color={corePrismColor} />
         </mesh>
       </group>
 
@@ -734,9 +766,9 @@ export const ForgottenGameArchitecture: React.FC = () => {
           <mesh castShadow>
             <octahedronGeometry args={[1.0, 0]} />
             <meshStandardMaterial
-              color="#06b6d4"
-              emissive="#0284c7"
-              emissiveIntensity={0.6}
+              color={corePrismColor}
+              emissive={coreEmissiveColor}
+              emissiveIntensity={coreEmissiveIntensity}
               roughness={0.15}
               metalness={0.8}
             />

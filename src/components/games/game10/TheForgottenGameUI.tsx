@@ -28,6 +28,7 @@ import {
   CANONICAL_CAUSAL_PIVOTS,
   CANONICAL_RECONSTRUCTION_THEORIES,
 } from './reconstruction/game10ReconstructionRegistry'
+import { CANONICAL_FINAL_DECISIONS } from './forgottenGameTruth'
 
 function getAccentColor(content?: Game10ArtifactContent): string {
   if (!content) return '#38bdf8'
@@ -59,6 +60,12 @@ export const TheForgottenGameUI: React.FC = () => {
     reconstructionStatus,
     reconstructionFeedback,
     reconstructionAttempts,
+    verdictPhase,
+    cinematicBeat,
+    selectedFinalChoice,
+    ending,
+    memoryIntegrity,
+    hasTriggeredGame11Transition,
   } = useForgottenGameStore()
 
   const [activeSlotId, setActiveSlotId] = useState<Game10TimelineSlotId>('slot_1_earliest')
@@ -353,7 +360,10 @@ export const TheForgottenGameUI: React.FC = () => {
   const uiContent = (
     <>
       {/* 0. Subtle Exploration HUD Triggers */}
-      {interactionStatus === 'exploring' && !isJournalOpen && !isReconstructionOpen && (
+      {interactionStatus === 'exploring' &&
+        !isJournalOpen &&
+        !isReconstructionOpen &&
+        verdictPhase === 'closed' && (
         <div
           style={{
             position: 'fixed',
@@ -497,6 +507,7 @@ export const TheForgottenGameUI: React.FC = () => {
       {interactionStatus === 'exploring' &&
         !isJournalOpen &&
         !isReconstructionOpen &&
+        verdictPhase === 'closed' &&
         proximity.promptText && (
         <div
           id="game10-interaction-prompt"
@@ -1343,6 +1354,450 @@ export const TheForgottenGameUI: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* 6. Core Access Denied Notice (Reconstruction Prerequisite Gate) */}
+      {verdictPhase === 'locked_notice' && (
+        <div
+          id="game10-verdict-locked-overlay"
+          onClick={() => forgottenGameStore.closeVerdictTerminal()}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1025,
+            backgroundColor: 'rgba(2, 6, 15, 0.88)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            id="game10-verdict-locked-modal"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '520px',
+              backgroundColor: '#090d16',
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              borderRadius: '5px',
+              padding: '24px 28px',
+              fontFamily: 'monospace',
+              color: '#e2e8f0',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <div style={{ fontSize: '11px', letterSpacing: '0.18em', color: '#f59e0b', fontWeight: 700 }}>
+              MEMORY CORE // ACCESS DENIED
+            </div>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
+              EVIDENCE RECONSTRUCTION REQUIRED
+            </div>
+            <div style={{ fontSize: '12.5px', lineHeight: 1.6, color: '#cbd5e1' }}>
+              The Memory Core Judgment Terminal remains sealed until you recover the wing records ({collectedEvidenceCount}/{totalEvidenceCount}) and validate a coherent reconstruction.
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', marginTop: '6px' }}>
+              <button
+                type="button"
+                onClick={() => forgottenGameStore.openReconstruction()}
+                style={{
+                  padding: '9px 16px',
+                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                  color: '#fbbf24',
+                  border: '1px solid rgba(245, 158, 11, 0.5)',
+                  borderRadius: '4px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontFamily: 'monospace',
+                }}
+              >
+                OPEN RECONSTRUCTION [R]
+              </button>
+              <button
+                type="button"
+                onClick={() => forgottenGameStore.closeVerdictTerminal()}
+                style={{
+                  padding: '9px 16px',
+                  backgroundColor: '#1e293b',
+                  color: '#94a3b8',
+                  border: '1px solid rgba(148, 163, 184, 0.35)',
+                  borderRadius: '4px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontFamily: 'monospace',
+                }}
+              >
+                CLOSE [ESC]
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. Memory Core Final Verdict Terminal */}
+      {(verdictPhase === 'selecting' || verdictPhase === 'confirming') && (
+        <div
+          id="game10-verdict-overlay"
+          onClick={() => forgottenGameStore.closeVerdictTerminal()}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1025,
+            backgroundColor: 'rgba(2, 6, 15, 0.9)',
+            backdropFilter: 'blur(12px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            id="game10-verdict-modal"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '680px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              backgroundColor: '#090d16',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              borderRadius: '5px',
+              padding: '26px 30px',
+              fontFamily: 'monospace',
+              color: '#e2e8f0',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <span style={{ fontSize: '11.5px', letterSpacing: '0.18em', color: '#38bdf8', fontWeight: 700 }}>
+                MEMORY CORE JUDGMENT TERMINAL // FINAL VERDICT
+              </span>
+              <span style={{ fontSize: '10px', padding: '2px 8px', backgroundColor: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.4)', color: '#6ee7b7', borderRadius: '2px' }}>
+                RECONSTRUCTION VALIDATED
+              </span>
+            </div>
+
+            <div style={{ fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.55 }}>
+              The facility’s falsified history stands exposed. Choose how to resolve the Memory Core matrix.
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {CANONICAL_FINAL_DECISIONS.map((def) => {
+                const isSelected = selectedFinalChoice === def.id
+                const accent =
+                  def.id === 'erase' ? '#94a3b8' : def.id === 'accept' ? '#ef4444' : '#38bdf8'
+                return (
+                  <button
+                    key={def.id}
+                    type="button"
+                    disabled={verdictPhase === 'confirming'}
+                    onClick={() => forgottenGameStore.selectVerdictChoice(def.id)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '14px 16px',
+                      backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.1)' : '#050911',
+                      border: isSelected ? `1px solid ${accent}` : '1px solid rgba(148, 163, 184, 0.22)',
+                      borderRadius: '4px',
+                      color: '#e2e8f0',
+                      cursor: verdictPhase === 'confirming' ? 'default' : 'pointer',
+                      fontFamily: 'monospace',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '5px',
+                      opacity: verdictPhase === 'confirming' && !isSelected ? 0.5 : 1,
+                    }}
+                  >
+                    <div style={{ fontSize: '10px', letterSpacing: '0.14em', color: accent, fontWeight: 700 }}>
+                      [{isSelected ? '●' : '○'}] {def.label}
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#f8fafc' }}>
+                      {def.title}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#cbd5e1', lineHeight: 1.45 }}>
+                      {def.subtext}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {verdictPhase === 'confirming' && selectedFinalChoice ? (
+              <div
+                id="game10-verdict-confirm-box"
+                style={{
+                  padding: '12px 14px',
+                  backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  borderRadius: '4px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '11.5px', color: '#fde68a', fontWeight: 700 }}>
+                  WARNING: THIS VERDICT IS IRREVERSIBLE FOR THE CURRENT RUN. CONFIRM EXECUTION?
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                  <button
+                    id="game10-verdict-confirm-btn"
+                    type="button"
+                    onClick={() => forgottenGameStore.confirmVerdictChoice()}
+                    style={{
+                      padding: '9px 18px',
+                      backgroundColor: '#0f172a',
+                      color: '#38bdf8',
+                      border: '1px solid rgba(56, 189, 248, 0.6)',
+                      borderRadius: '4px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    CONFIRM FINAL VERDICT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => forgottenGameStore.cancelVerdictSelection()}
+                    style={{
+                      padding: '9px 16px',
+                      backgroundColor: '#1e293b',
+                      color: '#94a3b8',
+                      border: '1px solid rgba(148, 163, 184, 0.35)',
+                      borderRadius: '4px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    GO BACK [ESC]
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                <button
+                  id="game10-verdict-proceed-btn"
+                  type="button"
+                  disabled={!selectedFinalChoice}
+                  onClick={() => forgottenGameStore.requestVerdictConfirmation()}
+                  style={{
+                    padding: '9px 20px',
+                    backgroundColor: selectedFinalChoice ? '#1e293b' : '#0f172a',
+                    color: selectedFinalChoice ? '#38bdf8' : '#475569',
+                    border: selectedFinalChoice
+                      ? '1px solid rgba(56, 189, 248, 0.55)'
+                      : '1px solid rgba(148, 163, 184, 0.2)',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: selectedFinalChoice ? 'pointer' : 'not-allowed',
+                    fontFamily: 'monospace',
+                  }}
+                >
+                  PROCEED WITH PROTOCOL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => forgottenGameStore.closeVerdictTerminal()}
+                  style={{
+                    padding: '9px 18px',
+                    backgroundColor: '#1e293b',
+                    color: '#94a3b8',
+                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontFamily: 'monospace',
+                  }}
+                >
+                  DISENGAGE [ESC]
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 8. Ending Cinematic Sequence */}
+      {verdictPhase === 'cinematic' && ending && (
+        <div
+          id="game10-ending-cinematic"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1030,
+            backgroundColor:
+              ending === 'ending_erase'
+                ? 'rgba(2, 4, 8, 0.94)'
+                : ending === 'ending_accept'
+                ? 'rgba(30, 5, 8, 0.92)'
+                : 'rgba(2, 10, 22, 0.9)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '32px',
+            fontFamily: 'monospace',
+            textAlign: 'center',
+            gap: '16px',
+          }}
+        >
+          <div
+            style={{
+              fontSize: '11px',
+              letterSpacing: '0.24em',
+              color:
+                ending === 'ending_erase'
+                  ? '#94a3b8'
+                  : ending === 'ending_accept'
+                  ? '#ef4444'
+                  : '#38bdf8',
+              fontWeight: 700,
+            }}
+          >
+            {ending === 'ending_erase'
+              ? 'PROTOCOL 10-A // MEMORY PURGE'
+              : ending === 'ending_accept'
+              ? 'PROTOCOL 10-B // CONFORMITY SUBMISSION'
+              : 'PROTOCOL 10-C // SOVEREIGN TRUTH'}
+          </div>
+          <div style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc', maxWidth: '640px', lineHeight: 1.5 }}>
+            {ending === 'ending_erase' &&
+              (cinematicBeat === 0
+                ? 'INITIATING ARCHIVE INCINERATION...'
+                : cinematicBeat === 1
+                ? 'RECOVERED MEMORY FRAGMENTS DISSOLVING INTO VOID...'
+                : 'IDENTITY SEVERED. STEPPING BLINDLY INTO THE DARK.')}
+            {ending === 'ending_accept' &&
+              (cinematicBeat === 0
+                ? 'SURRENDERING EMPIRICAL TIMELINE TO OVERSEER...'
+                : cinematicBeat === 1
+                ? 'PERSONAL RECOLLECTION OVERWRITTEN BY SYSTEM RECORD...'
+                : 'CONSCIOUSNESS ASSIMILATED INTO FACILITY ARCHIVE.')}
+            {ending === 'ending_remember' &&
+              (cinematicBeat === 0
+                ? 'REJECTING FABRICATED HISTORY...'
+                : cinematicBeat === 1
+                ? 'MEMORY MANIPULATION MATRIX COLLAPSING...'
+                : 'THE FINAL THRESHOLD UNSEALS.')}
+          </div>
+          {ending === 'ending_remember' && memoryIntegrity < 3 && (
+            <div style={{ fontSize: '11px', color: '#94a3b8', letterSpacing: '0.1em' }}>
+              RESIDUAL COGNITIVE INTERFERENCE DETECTED ({memoryIntegrity}/3) — CONVICTION HELD
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 9. Ending Resolution Screen */}
+      {verdictPhase === 'resolved' && ending && (() => {
+        const def = CANONICAL_FINAL_DECISIONS.find((d) => d.ending === ending)
+        if (!def) return null
+        const isVictory = ending === 'ending_remember'
+        const accent =
+          ending === 'ending_erase' ? '#94a3b8' : ending === 'ending_accept' ? '#ef4444' : '#38bdf8'
+
+        return (
+          <div
+            id="game10-ending-resolved"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1030,
+              backgroundColor: 'rgba(2, 6, 15, 0.94)',
+              backdropFilter: 'blur(12px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '24px',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '600px',
+                backgroundColor: '#090d16',
+                border: `1px solid ${accent}66`,
+                borderRadius: '5px',
+                padding: '28px 32px',
+                fontFamily: 'monospace',
+                color: '#e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+              }}
+            >
+              <div style={{ fontSize: '11px', letterSpacing: '0.2em', color: accent, fontWeight: 700 }}>
+                {def.label} // {isVictory ? 'VICTORY' : 'FAILURE'}
+              </div>
+              <div style={{ fontSize: '20px', fontWeight: 700, color: '#f8fafc' }}>
+                {def.title}
+              </div>
+              <div style={{ fontSize: '13px', lineHeight: 1.65, color: '#cbd5e1' }}>
+                {def.narrativeOutcome}
+              </div>
+              <div style={{ fontSize: '11px', color: '#94a3b8', borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '10px' }}>
+                PHILOSOPHY: {def.philosophy}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
+                {isVictory ? (
+                  <button
+                    id="game10-proceed-game11-btn"
+                    type="button"
+                    disabled={hasTriggeredGame11Transition}
+                    onClick={() => forgottenGameStore.proceedToGame11()}
+                    style={{
+                      padding: '10px 22px',
+                      backgroundColor: hasTriggeredGame11Transition ? '#065f46' : '#0f172a',
+                      color: '#38bdf8',
+                      border: '1px solid rgba(56, 189, 248, 0.65)',
+                      borderRadius: '4px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      cursor: hasTriggeredGame11Transition ? 'default' : 'pointer',
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    {hasTriggeredGame11Transition
+                      ? 'TRANSITION INITIATED...'
+                      : 'ENTER THE LAST DOOR — PROCEED TO GAME 11'}
+                  </button>
+                ) : (
+                  <button
+                    id="game10-reset-run-btn"
+                    type="button"
+                    onClick={() => forgottenGameStore.resetGame()}
+                    style={{
+                      padding: '10px 22px',
+                      backgroundColor: '#1e293b',
+                      color: accent,
+                      border: `1px solid ${accent}66`,
+                      borderRadius: '4px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      cursor: 'pointer',
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    RESET RUN
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </>
   )
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Room } from '../components/canvas/Room'
 import { Door } from '../components/canvas/Door'
@@ -13,11 +13,13 @@ import { TheEndlessMazeGame } from '../components/games/game06'
 import { TheMirrorTrialGame } from '../components/games/game07'
 import { TheWard13Game } from '../components/games/game08'
 import { TheControlRoomGame } from '../components/games/game09'
+import { TheForgottenGame } from '../components/games/game10'
 
 export interface SceneProps {
   isDoorOpen?: boolean
   onNearDoorChange?: (isNear: boolean) => void
   onDoorOpen?: () => void
+  onStageChange?: (stage: GameStage) => void
 }
 
 export type GameStage =
@@ -33,40 +35,7 @@ export type GameStage =
   | 'game08'
   | 'game09'
   | 'game10'
-
-export const Game10Placeholder: React.FC = () => {
-  useEffect(() => {
-    if (typeof document !== 'undefined' && document.pointerLockElement) {
-      document.exitPointerLock()
-    }
-  }, [])
-
-  return (
-    <div
-      className="game10-placeholder-overlay"
-      id="game10-placeholder-dom"
-      role="region"
-      aria-label="Game 10 Transition"
-    >
-      <div className="game10-placeholder-card">
-        <span className="game10-placeholder-tag">GAME 10</span>
-        <h1 className="game10-placeholder-title">THE FINAL CROSSING</h1>
-        <div className="game10-placeholder-divider" />
-        <div className="game10-placeholder-lore">
-          <p className="game10-placeholder-subtitle">“TRIAL 10 IS READY.”</p>
-          <p className="game10-placeholder-subtext">
-            You severed the Overseer Core and escaped through the northern hydraulic bulkhead.
-            Ahead lies the subterranean railway to the surface — or the final threshold of Morpheus.
-          </p>
-        </div>
-        <div className="game10-placeholder-status">
-          <span className="game10-status-dot" />
-          <span>FACILITY STATUS: OVERSEER CORE OFFLINE // ARCHIVES PRESERVED // TRANSIT ENERGIZED</span>
-        </div>
-      </div>
-    </div>
-  )
-}
+  | 'game11'
 
 export const Game09Placeholder: React.FC = () => {
   useEffect(() => {
@@ -105,6 +74,7 @@ export const Scene: React.FC<SceneProps> = ({
   isDoorOpen: propIsDoorOpen,
   onNearDoorChange,
   onDoorOpen,
+  onStageChange,
 }) => {
   const [stage, setStage] = useState<GameStage>(() => {
     if (typeof window !== 'undefined') {
@@ -123,6 +93,15 @@ export const Scene: React.FC<SceneProps> = ({
     }
     return 'hallway'
   })
+
+  // Synchronize initial and subsequent stage transitions with App
+  useEffect(() => {
+    onStageChange?.(stage)
+  }, [stage, onStageChange])
+
+  const handleGame10Complete = useCallback(() => {
+    setStage('game11')
+  }, [])
 
   // Hallway dimensions
   const roomWidth = 4.8
@@ -314,9 +293,14 @@ export const Scene: React.FC<SceneProps> = ({
     return <TheControlRoomGame onComplete={() => setStage('game10')} />
   }
 
-  // If in Game 10 arena (THE FINAL CROSSING - Staging Placeholder)
+  // If in Game 10 arena (THE FORGOTTEN GAME)
   if (stage === 'game10') {
-    return <Game10Placeholder />
+    return <TheForgottenGame onComplete={handleGame10Complete} />
+  }
+
+  // If in Game 11 (DOM placeholder rendered outside Canvas in App.tsx)
+  if (stage === 'game11') {
+    return null
   }
 
   return (

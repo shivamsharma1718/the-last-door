@@ -24,7 +24,6 @@ import {
   useForgottenGameStore,
   forgottenGameStore,
 } from './forgottenGameStore'
-import { TheForgottenGameUI } from './TheForgottenGameUI'
 
 export interface TheForgottenGameProps {
   onComplete?: () => void
@@ -156,9 +155,6 @@ export const TheForgottenGame: React.FC<TheForgottenGameProps> = ({
         constrainPosition={handleConstrainPosition}
         resetTrigger={resetCounter}
       />
-
-      {/* Exploration HUD & Location Banner Overlay */}
-      <TheForgottenGameUI />
     </group>
   )
 }

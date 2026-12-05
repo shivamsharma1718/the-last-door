@@ -105,13 +105,13 @@ export const LAST_DOOR_ZONES: readonly AABB[] = [
   // West Wing (Cryo Conduit)
   { minX: -19.8, maxX: -8.2, minZ: -1.8, maxZ: 13.8 },
   // West Doorway Connector
-  { minX: -8.6, maxX: -7.4, minZ: 4.0, maxZ: 8.0 },
+  { minX: -9.0, maxX: -7.0, minZ: 4.0, maxZ: 8.0 },
   // East Wing (Acoustic Vault)
   { minX: 8.2, maxX: 19.8, minZ: -1.8, maxZ: 13.8 },
   // East Doorway Connector
-  { minX: 7.4, maxX: 8.6, minZ: 4.0, maxZ: 8.0 },
+  { minX: 7.0, maxX: 9.0, minZ: 4.0, maxZ: 8.0 },
   // North Dawn Threshold Bay (beyond The Last Door at Z = -22.0)
-  { minX: -2.8, maxX: 2.8, minZ: -24.3, maxZ: -21.8 },
+  { minX: -2.8, maxX: 2.8, minZ: -24.3, maxZ: -21.2 },
 ] as const
 
 export const LAST_DOOR_STATIC_OBSTACLES: readonly AABB[] = [

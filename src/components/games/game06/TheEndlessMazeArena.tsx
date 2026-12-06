@@ -23,7 +23,6 @@ import {
 // ---------------------------------------------------------------------------
 // 1. Investigation Artifact Pedestals
 // ---------------------------------------------------------------------------
-
 const ArtifactStand: React.FC<{
   position: [number, number, number]
   isExamined?: boolean

@@ -14,6 +14,7 @@ import { TheMirrorTrialGame } from '../components/games/game07'
 import { TheWard13Game } from '../components/games/game08'
 import { TheControlRoomGame } from '../components/games/game09'
 import { TheForgottenGame } from '../components/games/game10'
+import { TheLastDoorGame } from '../components/games/game11/TheLastDoorGame'
 
 export interface SceneProps {
   isDoorOpen?: boolean
@@ -80,6 +81,7 @@ export const Scene: React.FC<SceneProps> = ({
     if (typeof window !== 'undefined') {
       const search = new URLSearchParams(window.location.search)
       const g = search.get('game') || search.get('stage')
+      if (g === 'game11' || g === '11' || g === 'last_door') return 'game11'
       if (g === 'game10' || g === '10' || g === 'crossing') return 'game10'
       if (g === 'game09' || g === '09' || g === 'control_room') return 'game09'
       if (g === 'game08' || g === '08' || g === 'ward13') return 'game08'
@@ -298,9 +300,9 @@ export const Scene: React.FC<SceneProps> = ({
     return <TheForgottenGame onComplete={handleGame10Complete} />
   }
 
-  // If in Game 11 (DOM placeholder rendered outside Canvas in App.tsx)
+  // If in Game 11 arena (THE LAST DOOR)
   if (stage === 'game11') {
-    return null
+    return <TheLastDoorGame />
   }
 
   return (

@@ -94,6 +94,12 @@ class TheLastDoorStore {
     this.positionSampler = sampler
   }
 
+  public unregisterPositionSampler(sampler: PositionSampler): void {
+    if (this.positionSampler === sampler) {
+      this.positionSampler = null
+    }
+  }
+
   private sampleLatestPositions(override?: PositionSample): PositionSample {
     if (override) return override
     if (this.positionSampler) return this.positionSampler()

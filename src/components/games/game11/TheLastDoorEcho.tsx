@@ -8,7 +8,6 @@
  * - Sole owner of tickLureTimers() (10Hz + immediate expiry flush).
  * - Immediate store sync on catch, doorway victory, AI state, or threat changes (0.25s heartbeat).
  */
-
 import React, { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'

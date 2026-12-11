@@ -63,7 +63,6 @@ export const TheLastDoorEcho: React.FC<TheLastDoorEchoProps> = ({
   const prevResetCounterRef = useRef<number>(resetCounter)
 
   // Register PositionSampler when active and unregister safely with identity check
-  
   useEffect(() => {
     if (!isActive) return
 

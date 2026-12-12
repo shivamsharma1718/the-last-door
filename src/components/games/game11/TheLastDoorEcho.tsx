@@ -62,7 +62,7 @@ export const TheLastDoorEcho: React.FC<TheLastDoorEchoProps> = ({
   const lastSyncedThreatRef = useRef<ThreatProximityLevel>('clear')
   const prevResetCounterRef = useRef<number>(resetCounter)
 
-  // Register PositionSampler when active and unregister safely with identity check
+  // Register PositionSampler when active and unregister safely with identity  checked
   useEffect(() => {
     if (!isActive) return
 

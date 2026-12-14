@@ -7,6 +7,7 @@ import { TheMirrorTrialUI } from './components/games/game07'
 import { TheWard13UI } from './components/games/game08'
 import { TheControlRoomUI } from './components/games/game09'
 import { TheForgottenGameUI } from './components/games/game10'
+import { TheLastDoorUI } from './components/games/game11/TheLastDoorUI'
 import './App.css'
 
 function App() {
@@ -50,6 +51,9 @@ function App() {
 
       {/* Game 10 DOM UI Layer (Outside Canvas) */}
       <TheForgottenGameUI />
+
+      {/* Game 11 DOM UI Layer (Outside Canvas) */}
+      <TheLastDoorUI />
 
       {/* Atmospheric UI Overlay */}
       <div className="hud-overlay">

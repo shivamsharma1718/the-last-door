@@ -158,10 +158,18 @@ export const TheLastDoorEcho: React.FC<TheLastDoorEchoProps> = ({
         playerSpeed,
         stabilizedCount: latestState.stabilizedAnchorIds.length,
         activeLure: latestState.activeLure,
+        pendingAcousticPings: latestState.pendingAcousticPings,
       },
       dt
     )
     echoPosRef.current = runtime.position
+
+    if (
+      latestState.pendingAcousticPings.length > 0 &&
+      runtime.lastProcessedPingSeq > 0
+    ) {
+      theLastDoorStore.consumeAcousticPings(runtime.lastProcessedPingSeq)
+    }
 
     // 4. Synchronize 3D visual transform and state feedback
     if (groupRef.current) {

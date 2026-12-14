@@ -5,14 +5,17 @@
 
 import { useSyncExternalStore } from 'react'
 import type {
+  AcousticPingEvent,
   AnchorId,
   EchoAIState,
   Game11State,
+  NearbyInteractable,
   Point2D,
   PositionSample,
   PositionSampler,
 } from './game11Types'
 import {
+  CALIBRATION_PING_RADIUS,
   EMERGENCY_RECHARGE_POS,
   EMERGENCY_RECHARGE_RADIUS,
   INITIAL_ECHO_POS,
@@ -40,6 +43,7 @@ class TheLastDoorStore {
   private positionSampler: PositionSampler | null = null
   private victoryTimerId: ReturnType<typeof setTimeout> | null = null
   private victoryRunToken: number = 0
+  private pingSequence: number = 0
 
   constructor() {
     this.state = this.buildInitialState(0)
@@ -56,6 +60,8 @@ class TheLastDoorStore {
       anchors: createInitialAnchorsState(),
       stabilizedAnchorIds: [],
       activeAnchorId: null,
+      nearbyInteractable: null,
+      pendingAcousticPings: [],
       calibrationMismatchFlash: false,
       luresRemaining: LURE_INITIAL_CHARGES,
       lureCooldownRemaining: 0,
@@ -143,6 +149,40 @@ class TheLastDoorStore {
       ...this.state,
       isActive: active,
       activeAnchorId: active ? this.state.activeAnchorId : null,
+      nearbyInteractable: active ? this.state.nearbyInteractable : null,
+      pendingAcousticPings: active ? this.state.pendingAcousticPings : [],
+    }
+    this.emitChange()
+  }
+
+  public setNearbyInteractable(next: NearbyInteractable | null): void {
+    const prev = this.state.nearbyInteractable
+    if (prev === next) return
+    if (
+      prev !== null &&
+      next !== null &&
+      prev.kind === next.kind &&
+      (prev.kind !== 'anchor' ||
+        (next.kind === 'anchor' && prev.anchorId === next.anchorId))
+    ) {
+      return
+    }
+    this.state = {
+      ...this.state,
+      nearbyInteractable: next,
+    }
+    this.emitChange()
+  }
+
+  public consumeAcousticPings(upToSeq: number): void {
+    if (this.state.pendingAcousticPings.length === 0) return
+    const remaining = this.state.pendingAcousticPings.filter(
+      (p: AcousticPingEvent) => p.seq > upToSeq
+    )
+    if (remaining.length === this.state.pendingAcousticPings.length) return
+    this.state = {
+      ...this.state,
+      pendingAcousticPings: remaining,
     }
     this.emitChange()
   }
@@ -233,6 +273,7 @@ class TheLastDoorStore {
       ...this.state,
       status: 'calibrating',
       activeAnchorId: anchorId,
+      nearbyInteractable: null,
       calibrationMismatchFlash: false,
     }
     this.emitChange()
@@ -299,9 +340,15 @@ class TheLastDoorStore {
     }
 
     if (!isAnchorPolarityAligned(anchor.currentPolarity, def.targetPolarity)) {
+      const ping: AcousticPingEvent = {
+        seq: ++this.pingSequence,
+        position: { ...def.position },
+        radius: CALIBRATION_PING_RADIUS,
+      }
       this.state = {
         ...this.state,
         calibrationMismatchFlash: true,
+        pendingAcousticPings: [...this.state.pendingAcousticPings, ping],
       }
       this.emitChange()
       return false
@@ -409,6 +456,7 @@ class TheLastDoorStore {
     if (
       !this.state.isActive ||
       this.isTerminalStatus() ||
+      this.state.status === 'calibrating' ||
       this.state.hasUsedEmergencyRecharge ||
       this.state.stabilizedAnchorIds.length < 2
     ) {
@@ -447,6 +495,8 @@ class TheLastDoorStore {
       ...this.state,
       status: 'failed',
       activeAnchorId: null,
+      nearbyInteractable: null,
+      pendingAcousticPings: [],
       calibrationMismatchFlash: false,
       activeLure: null,
       failureReason: reason,
@@ -471,6 +521,8 @@ class TheLastDoorStore {
       ...this.state,
       status: 'victory_cinematic',
       activeAnchorId: null,
+      nearbyInteractable: null,
+      pendingAcousticPings: [],
       activeLure: null,
       victoryBeat: 0,
     }

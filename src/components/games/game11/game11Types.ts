@@ -70,6 +70,16 @@ export interface ActiveLureState {
   remainingSeconds: number
 }
 
+export interface AcousticPingEvent {
+  seq: number
+  position: Point2D
+  radius: number
+}
+
+export type NearbyInteractable =
+  | { kind: 'anchor'; anchorId: AnchorId; label: string }
+  | { kind: 'recharge'; label: string }
+
 export interface PositionSample {
   playerPos: Point2D
   echoPos: Point2D
@@ -87,6 +97,8 @@ export interface Game11State {
   anchors: Record<AnchorId, AnchorRuntimeState>
   stabilizedAnchorIds: readonly AnchorId[]
   activeAnchorId: AnchorId | null
+  nearbyInteractable: NearbyInteractable | null
+  pendingAcousticPings: readonly AcousticPingEvent[]
   calibrationMismatchFlash: boolean
   luresRemaining: number
   lureCooldownRemaining: number
@@ -141,6 +153,7 @@ export const LURE_COOLDOWN_SECONDS = 2.0
 
 export const EMERGENCY_RECHARGE_POS: Point2D = { x: 0.0, z: 0.0 }
 export const EMERGENCY_RECHARGE_RADIUS = 2.2
+export const CALIBRATION_PING_RADIUS = 10.0
 
 export const DOORWAY_PLANE_Z = -22.0
 export const DOORWAY_CROSSING_Z = -22.35

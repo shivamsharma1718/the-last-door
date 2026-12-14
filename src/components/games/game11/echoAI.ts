@@ -4,6 +4,7 @@
  */
 
 import type {
+  AcousticPingEvent,
   ActiveLureState,
   EchoAIState,
   Game11Status,
@@ -64,6 +65,7 @@ export interface EchoRuntimeState {
   wasLureActive: boolean
   lastLureRemaining: number
   lastLurePos: Point2D | null
+  lastProcessedPingSeq: number
 }
 
 export interface EchoStepInput {
@@ -73,6 +75,7 @@ export interface EchoStepInput {
   playerSpeed: number
   stabilizedCount: number
   activeLure: ActiveLureState | null
+  pendingAcousticPings?: readonly AcousticPingEvent[]
 }
 
 export function createInitialEchoRuntimeState(): EchoRuntimeState {
@@ -96,6 +99,7 @@ export function createInitialEchoRuntimeState(): EchoRuntimeState {
     wasLureActive: false,
     lastLureRemaining: 0,
     lastLurePos: null,
+    lastProcessedPingSeq: 0,
   }
 }
 
@@ -391,6 +395,24 @@ export function stepEchoAI(
     runtime.investigateTarget = { ...input.playerPos }
     runtime.currentPath = buildPathToPoint(runtime.position, input.playerPos)
     runtime.pathIndex = 0
+  }
+
+  // 6b. Calibration acoustic ping investigation (processed at most once per seq)
+  if (input.pendingAcousticPings && input.pendingAcousticPings.length > 0) {
+    for (const ping of input.pendingAcousticPings) {
+      if (ping.seq <= runtime.lastProcessedPingSeq) continue
+      runtime.lastProcessedPingSeq = ping.seq
+      if (
+        runtime.aiState !== 'pursue' &&
+        runtime.aiState !== 'lured' &&
+        distance2D(runtime.position, ping.position) <= ping.radius
+      ) {
+        runtime.aiState = 'investigate'
+        runtime.investigateTarget = { ...ping.position }
+        runtime.currentPath = buildPathToPoint(runtime.position, ping.position)
+        runtime.pathIndex = 0
+      }
+    }
   }
 
   // 7. Execute movement for active state

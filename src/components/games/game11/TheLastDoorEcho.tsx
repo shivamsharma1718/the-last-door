@@ -195,7 +195,7 @@ export const TheLastDoorEcho: React.FC<TheLastDoorEchoProps> = ({
       sensorMatRef.current.emissive.set(activeColor)
     }
 
-    // 5. Immediate store sync on catch, victory, AI/threat change, or 0.25s heartbeat
+    // 5. Immediate store sync on catch, victory, AI/threat change,or 0.25s heartbeat
     const dist = distance2D(runtime.position, currPlayerPos)
     const threat = getThreatLevelForDistance(dist)
     const caughtNow = isEchoCatchingPlayer(
